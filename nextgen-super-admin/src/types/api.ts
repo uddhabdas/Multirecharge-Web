@@ -1,0 +1,235 @@
+export type Role = 'SUPER_ADMIN' | 'DISTRIBUTOR' | 'RETAILER' | 'STAFF'
+export type TenantStatus = 'ACTIVE' | 'SUSPENDED' | 'TERMINATED'
+export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'LOCKED' | 'PENDING_APPROVAL'
+export type SubscriptionPlan = 'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE' | 'CUSTOM'
+export type SubscriptionStatus = 'ACTIVE' | 'TRIAL' | 'EXPIRED' | 'CANCELLED' | 'PAST_DUE'
+export type FundRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+
+export interface ApiResponse<T> {
+  success: boolean
+  message?: string
+  errorCode?: string | null
+  data: T
+  requestId?: string
+  timestamp?: string
+}
+
+export interface PageResponse<T> {
+  content: T[]
+  totalElements: number
+  totalPages: number
+  number: number
+  size: number
+}
+
+export interface LoginRequest {
+  username: string
+  password: string
+  tenantId?: string
+}
+
+export interface LoginResponse {
+  accessToken: string
+  tokenType: string
+  expiresIn: number
+  userId: string
+  username: string
+  fullName: string
+  role: Role
+  tenantId: string
+  tenantName?: string | null
+  retailerId?: string | null
+  distributorId?: string | null
+  permissions?: string[]
+}
+
+export interface AuthUser {
+  userId: string
+  username: string
+  fullName: string
+  role: Role
+  tenantId: string
+  tenantName?: string | null
+  permissions?: string[]
+}
+
+export interface AdminDashboard {
+  totalTenants: number
+  activeTenants: number
+  totalUsers: number
+  todayTransactionCount: number
+  todayVolume: number
+  pendingTransactionCount: number
+  failedTransactionCount: number
+  pendingFundRequestCount: number
+  totalPlatformWalletBalance: number
+}
+
+export interface TenantSummary {
+  tenantId: string
+  businessName: string
+  legalName?: string
+  brandName: string
+  logoUrl?: string
+  primaryColor?: string
+  secondaryColor?: string
+  domain?: string
+  contactEmail?: string
+  contactPhone?: string
+  city?: string
+  state?: string
+  status: TenantStatus
+  subscriptionPlan?: SubscriptionPlan
+  subscriptionStatus?: SubscriptionStatus
+  monthlyFee?: number
+  subscriptionEndsAt?: string
+  userCount: number
+  createdAt: string
+}
+
+export interface CreateTenantPayload {
+  tenantId: string
+  businessName: string
+  brandName: string
+  domain?: string
+  primaryColor?: string
+  secondaryColor?: string
+  contactEmail?: string
+  contactPhone?: string
+  subscriptionPlan?: SubscriptionPlan
+  monthlyFee?: number
+  adminUsername?: string
+  adminPassword?: string
+  adminFullName?: string
+}
+
+export interface UserSummary {
+  id: string
+  tenantId: string
+  username: string
+  email?: string
+  fullName: string
+  mobile?: string
+  role: Role
+  status: UserStatus
+  distributorId?: string
+  retailerId?: string
+  lastLoginAt?: string
+  createdAt: string
+}
+
+export interface CreateUserPayload {
+  tenantId?: string
+  username: string
+  password: string
+  fullName: string
+  email?: string
+  mobile?: string
+  role: Role
+  status?: UserStatus
+  distributorId?: string
+}
+
+export interface ProviderConfigItem {
+  id: string
+  tenantId: string
+  providerCode: string
+  displayName: string
+  description?: string
+  providerType: string
+  enabled: boolean
+  priority: number
+  supportedServices: string[]
+  hasCredentials: boolean
+  config: Record<string, unknown>
+  status: string
+}
+
+export interface AdapterInfo {
+  providerCode: string
+  providerType: string
+  supportedTypes: string[]
+}
+
+export interface ServiceConfigItem {
+  tenantId: string
+  serviceModule: string
+  platformEnabled: boolean
+  tenantEnabled: boolean
+  defaultProviderId?: string
+}
+
+export interface CommissionRule {
+  description?: string
+  services?: string[]
+  minAmount?: number
+  maxAmount?: number
+  retailerPercent?: number
+  distributorPercent?: number
+  retailerFixed?: number
+}
+
+export interface CommissionProfile {
+  id: string
+  tenantId: string
+  name: string
+  description?: string
+  profileType: string
+  rules: CommissionRule[]
+  isDefault: boolean
+  createdAt: string
+}
+
+export interface FundRequestItem {
+  id: string
+  tenantId: string
+  requesterUserId: string
+  requesterOwnerType: string
+  requesterOwnerId: string
+  amount: number
+  paymentMode: string
+  bankReference?: string
+  remarks?: string
+  status: FundRequestStatus
+  reviewNotes?: string
+  createdAt: string
+}
+
+export interface TransactionItem {
+  id: string
+  transactionIdDisplay: string
+  transactionType: string
+  status: string
+  operatorId?: string
+  accountNumber?: string
+  requestAmount: number
+  realizedCommissionAmount?: number
+  finalDeductedAmount?: number
+  providerId?: string
+  providerTransactionId?: string
+  createdAt: string
+}
+
+export interface ReportSummary {
+  totalCount: number
+  successCount: number
+  pendingCount: number
+  failedCount: number
+  totalVolume: number
+  successVolume: number
+  totalRetailerCommission: number
+  totalDistributorMargin: number
+  totalDeductedAmount: number
+}
+
+export interface AuditLogItem {
+  id: number
+  tenantId?: string
+  eventType: string
+  actorUsername?: string
+  actorRole?: string
+  targetType?: string
+  targetId?: string
+  summary?: string
+  createdAt: string
+}
