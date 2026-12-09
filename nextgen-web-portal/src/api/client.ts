@@ -1,5 +1,6 @@
 import type { ApiResponse } from '../types/api'
 import { resolveApiBaseUrl } from '../native/platform'
+import { getDemoResponse } from './demoMock'
 
 const API_BASE = resolveApiBaseUrl()
 const DEFAULT_TENANT = import.meta.env.VITE_DEFAULT_TENANT_ID || 'demo-tenant'
@@ -64,6 +65,9 @@ export async function apiRequest<T>(
   headers.set('X-Tenant-Id', tenantOverride || getActiveTenantId())
 
   const token = getStoredToken()
+  if (token?.startsWith('demo-')) {
+    return getDemoResponse<T>(path, options)
+  }
   if (token) {
     headers.set('Authorization', `Bearer ${token}`)
   }

@@ -1,34 +1,41 @@
 import { useEffect, useState } from 'react'
+import { Download, FileText, Printer, RefreshCw, Search, Share2 } from 'lucide-react'
 import {
   checkTransactionStatus,
   downloadCsvReport,
   listTransactions,
 } from '../api/portal'
+import { useBranding } from '../auth/BrandingContext'
+import { inr, Modal, NextGenLogo, StatusBadge } from '../components'
 import type { TransactionItem } from '../types/api'
 
-function inr(v?: number) {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(v ?? 0)
-}
-
 export function TransactionsPage() {
+  const { branding } = useBranding()
   const [items, setItems] = useState<TransactionItem[]>([])
   const [status, setStatus] = useState('')
   const [type, setType] = useState('')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalElements, setTotalElements] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<TransactionItem | null>(null)
 
-  async function load() {
+  async function load(targetPage = page) {
     setLoading(true)
     setError(null)
     try {
-      const page = await listTransactions({
+      const res = await listTransactions({
         status: status || undefined,
         type: type || undefined,
         search: search || undefined,
+        page: targetPage,
+        size: 20,
       })
-      setItems(page.content)
+      setItems(res.content)
+      setTotalPages(Math.max(1, res.totalPages || 1))
+      setTotalElements(res.totalElements ?? res.content.length)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load transactions')
     } finally {
@@ -37,7 +44,8 @@ export function TransactionsPage() {
   }
 
   useEffect(() => {
-    void load()
+    setPage(0)
+    void load(0)
   }, [status, type])
 
   async function handleCheckStatus(tx: TransactionItem) {
@@ -47,6 +55,19 @@ export function TransactionsPage() {
       setItems((prev) => prev.map((it) => (it.id === tx.id ? updated : it)))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Status check failed')
+    }
+  }
+
+  async function handleShare(tx: TransactionItem) {
+    const text = `${branding.brandName} Receipt\nTxn ID: ${tx.transactionIdDisplay}\nService: ${tx.transactionType}\nAccount: ${tx.accountNumber || '—'}\nAmount: ${inr(tx.requestAmount)}\nStatus: ${tx.status}`
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${branding.brandName} Receipt`, text })
+      } catch {
+        // cancelled
+      }
+    } else if (navigator.clipboard) {
+      await navigator.clipboard.writeText(text)
     }
   }
 
@@ -60,8 +81,15 @@ export function TransactionsPage() {
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() => void downloadCsvReport({ status: status || undefined, type: type || undefined, search: search || undefined })}
+          onClick={() =>
+            void downloadCsvReport({
+              status: status || undefined,
+              type: type || undefined,
+              search: search || undefined,
+            })
+          }
         >
+          <Download size={16} />
           Export CSV
         </button>
       </div>
@@ -82,19 +110,32 @@ export function TransactionsPage() {
           <option value="BBPS_ELECTRICITY">BBPS_ELECTRICITY</option>
           <option value="DMT_DOMESTIC">DMT_DOMESTIC</option>
         </select>
-        <input
-          className="input"
-          placeholder="Search mobile / account / ref…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>
+        <div style={{ position: 'relative', minWidth: 230 }}>
+          <Search
+            size={15}
+            style={{
+              position: 'absolute',
+              left: '0.8rem',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--text-secondary)',
+            }}
+          />
+          <input
+            className="input"
+            placeholder="Search mobile / account / ref…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ width: '100%', paddingLeft: '2.3rem' }}
+          />
+        </div>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load(0)}>
           Search
         </button>
       </div>
 
       <section className="panel">
-        <div className="table-wrap">
+        <div className="table-wrap desktop-only">
           <table>
             <thead>
               <tr>
@@ -110,42 +151,43 @@ export function TransactionsPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={8} className="muted">Loading…</td></tr>
+                <tr>
+                  <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>Loading…</td>
+                </tr>
               ) : items.length === 0 ? (
-                <tr><td colSpan={8} className="muted">No transactions found.</td></tr>
+                <tr>
+                  <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>No transactions found.</td>
+                </tr>
               ) : (
                 items.map((tx) => (
                   <tr key={tx.id}>
                     <td>
                       <code>{tx.transactionIdDisplay}</code>
-                      <div className="muted" style={{ fontSize: '0.75rem' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                         {new Date(tx.createdAt).toLocaleString()}
                       </div>
                     </td>
                     <td>
-                      {tx.transactionType}
-                      <div className="muted" style={{ fontSize: '0.75rem' }}>{tx.operatorId || '—'}</div>
+                      <strong>{tx.transactionType}</strong>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                        {tx.operatorId || '—'}
+                      </div>
                     </td>
                     <td>{tx.accountNumber || '—'}</td>
-                    <td>{inr(tx.requestAmount)}</td>
-                    <td>{inr(tx.realizedCommissionAmount ?? tx.quotedCommissionAmount)}</td>
-                    <td>{inr(tx.finalDeductedAmount ?? tx.quotedDeductedAmount)}</td>
-                    <td>
-                      <span
-                        className={
-                          tx.status === 'SUCCESS'
-                            ? 'badge badge-ok'
-                            : tx.status === 'FAILED'
-                              ? 'badge badge-danger'
-                              : 'badge badge-warn'
-                        }
-                      >
-                        {tx.status}
-                      </span>
+                    <td><strong>{inr(tx.requestAmount)}</strong></td>
+                    <td style={{ color: 'var(--success)', fontWeight: 600 }}>
+                      {inr(tx.realizedCommissionAmount ?? tx.quotedCommissionAmount)}
                     </td>
+                    <td>{inr(tx.finalDeductedAmount ?? tx.quotedDeductedAmount)}</td>
+                    <td><StatusBadge status={tx.status} /></td>
                     <td>
-                      <div className="actions-row">
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(tx)}>
+                      <div style={{ display: 'flex', gap: '0.4rem' }}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => setSelected(tx)}
+                        >
+                          <FileText size={13} />
                           Receipt
                         </button>
                         {tx.status === 'PENDING' ? (
@@ -154,6 +196,7 @@ export function TransactionsPage() {
                             className="btn btn-primary btn-sm"
                             onClick={() => void handleCheckStatus(tx)}
                           >
+                            <RefreshCw size={13} />
                             Refresh
                           </button>
                         ) : null}
@@ -165,29 +208,170 @@ export function TransactionsPage() {
             </tbody>
           </table>
         </div>
+
+        <div className="mobile-only">
+          {loading ? (
+            <div style={{ color: 'var(--text-secondary)' }}>Loading…</div>
+          ) : items.length === 0 ? (
+            <div style={{ color: 'var(--text-secondary)' }}>No transactions found.</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+              {items.map((tx) => (
+                <div
+                  key={tx.id}
+                  style={{
+                    border: '1px solid var(--border)',
+                    borderRadius: 12,
+                    padding: '0.8rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.45rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong>{tx.transactionType}</strong>
+                    <StatusBadge status={tx.status} />
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>{tx.accountNumber || tx.operatorId || '—'}</span>
+                    <strong>{inr(tx.requestAmount)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                    <span>{new Date(tx.createdAt).toLocaleString()}</span>
+                    <div style={{ display: 'flex', gap: '0.4rem' }}>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(tx)}>
+                        Receipt
+                      </button>
+                      {tx.status === 'PENDING' ? (
+                        <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleCheckStatus(tx)}>
+                          Refresh
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginTop: '1rem',
+            paddingTop: '0.85rem',
+            borderTop: '1px solid var(--border)',
+            fontSize: '0.84rem',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          <span>
+            Showing {items.length} of {totalElements} transactions
+          </span>
+          <div style={{ display: 'flex', gap: '0.45rem' }}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={page <= 0}
+              onClick={() => {
+                const next = page - 1
+                setPage(next)
+                void load(next)
+              }}
+            >
+              Previous
+            </button>
+            <span className="badge badge-info">
+              Page {page + 1} / {totalPages}
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={page + 1 >= totalPages}
+              onClick={() => {
+                const next = page + 1
+                setPage(next)
+                void load(next)
+              }}
+            >
+              Next
+            </button>
+          </div>
+        </div>
       </section>
 
       {selected ? (
-        <div className="modal-backdrop">
-          <div className="modal-card">
-            <div className="modal-header">
-              <h2>Receipt #{selected.transactionIdDisplay}</h2>
-              <span className="badge badge-info">{selected.status}</span>
+        <Modal title={`Receipt #${selected.transactionIdDisplay}`} onClose={() => setSelected(null)} maxWidth={460}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+              <NextGenLogo size={32} />
+              <div>
+                <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.02rem', display: 'block' }}>
+                  {branding.brandName}
+                </strong>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{branding.businessName}</span>
+              </div>
             </div>
-            <div className="kv-row"><span>Service</span><strong>{selected.transactionType}</strong></div>
-            <div className="kv-row"><span>Operator</span><strong>{selected.operatorId || '—'}</strong></div>
-            <div className="kv-row"><span>Account</span><strong>{selected.accountNumber}</strong></div>
-            <div className="kv-row"><span>Request Amount</span><strong>{inr(selected.requestAmount)}</strong></div>
-            <div className="kv-row"><span>Commission</span><strong>{inr(selected.realizedCommissionAmount ?? selected.quotedCommissionAmount)}</strong></div>
-            <div className="kv-row"><span>Net Deducted</span><strong>{inr(selected.finalDeductedAmount ?? selected.quotedDeductedAmount)}</strong></div>
-            <div className="kv-row"><span>Provider Ref</span><strong>{selected.providerTransactionId || '—'}</strong></div>
-            <div className="kv-row"><span>Timestamp</span><strong>{new Date(selected.createdAt).toLocaleString()}</strong></div>
-            <div className="modal-actions no-print">
-              <button type="button" className="btn btn-ghost" onClick={() => window.print()}>Print</button>
-              <button type="button" className="btn btn-primary" onClick={() => setSelected(null)}>Close</button>
+            <StatusBadge status={selected.status} />
+          </div>
+
+          <div className="receipt-rows">
+            <div className="receipt-row">
+              <span>Transaction ID</span>
+              <code>{selected.transactionIdDisplay}</code>
+            </div>
+            <div className="receipt-row">
+              <span>Service</span>
+              <strong>{selected.transactionType}</strong>
+            </div>
+            <div className="receipt-row">
+              <span>Operator</span>
+              <strong>{selected.operatorId || '—'}</strong>
+            </div>
+            <div className="receipt-row">
+              <span>Account / Mobile</span>
+              <strong>{selected.accountNumber || '—'}</strong>
+            </div>
+            <div className="receipt-row">
+              <span>Request Amount</span>
+              <strong>{inr(selected.requestAmount)}</strong>
+            </div>
+            <div className="receipt-row">
+              <span>Commission</span>
+              <strong style={{ color: 'var(--success)' }}>
+                {inr(selected.realizedCommissionAmount ?? selected.quotedCommissionAmount)}
+              </strong>
+            </div>
+            <div className="receipt-row">
+              <span>Net Deducted</span>
+              <strong>{inr(selected.finalDeductedAmount ?? selected.quotedDeductedAmount)}</strong>
+            </div>
+            <div className="receipt-row">
+              <span>Provider Ref</span>
+              <span>{selected.providerTransactionId || '—'}</span>
+            </div>
+            <div className="receipt-row">
+              <span>Timestamp</span>
+              <span>{new Date(selected.createdAt).toLocaleString()}</span>
             </div>
           </div>
-        </div>
+
+          <div className="modal-actions no-print">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleShare(selected)}>
+              <Share2 size={14} />
+              Share
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()}>
+              <Printer size={14} />
+              Print
+            </button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setSelected(null)}>
+              Close
+            </button>
+          </div>
+        </Modal>
       ) : null}
     </div>
   )

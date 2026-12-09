@@ -17,10 +17,10 @@ interface BrandingContextValue {
 
 const DEFAULT_BRANDING: TenantBranding = {
   tenantId: getActiveTenantId(),
-  brandName: 'DemoPay',
-  businessName: 'NextGen Partner Portal',
-  primaryColor: '#0f766e',
-  secondaryColor: '#14b8a6',
+  brandName: 'NextGen Pay',
+  businessName: 'Partner Portal',
+  primaryColor: '#6D28D9',
+  secondaryColor: '#4F46E5',
 }
 
 const BrandingContext = createContext<BrandingContextValue | null>(null)
@@ -28,10 +28,12 @@ const BrandingContext = createContext<BrandingContextValue | null>(null)
 function applyTheme(b: TenantBranding) {
   document.title = `${b.brandName} · Partner Portal`
   if (b.primaryColor) {
-    document.documentElement.style.setProperty('--accent-strong', b.primaryColor)
+    document.documentElement.style.setProperty('--primary', b.primaryColor)
+    document.documentElement.style.setProperty('--accent', b.primaryColor)
   }
   if (b.secondaryColor) {
-    document.documentElement.style.setProperty('--accent', b.secondaryColor)
+    document.documentElement.style.setProperty('--primary-dark', b.secondaryColor)
+    document.documentElement.style.setProperty('--accent-strong', b.secondaryColor)
   }
 }
 
@@ -42,8 +44,14 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     try {
       const data = await fetchBranding(tenantOrDomain)
       setActiveTenantId(data.tenantId)
-      setBranding(data)
-      applyTheme(data)
+      const merged: TenantBranding = {
+        ...DEFAULT_BRANDING,
+        ...data,
+        primaryColor: data.primaryColor || DEFAULT_BRANDING.primaryColor,
+        secondaryColor: data.secondaryColor || DEFAULT_BRANDING.secondaryColor,
+      }
+      setBranding(merged)
+      applyTheme(merged)
     } catch {
       applyTheme(DEFAULT_BRANDING)
     }

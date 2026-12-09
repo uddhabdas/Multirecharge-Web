@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Edit3, Percent, Plus, Trash2 } from 'lucide-react'
 import {
   createCommissionProfile,
   deleteCommissionProfile,
@@ -6,6 +7,7 @@ import {
   listTenants,
   updateCommissionProfile,
 } from '../api/admin'
+import { Modal } from '../components'
 import type { CommissionProfile, TenantSummary } from '../types/api'
 
 export function CommissionPage() {
@@ -124,10 +126,11 @@ export function CommissionPage() {
       <div className="page-header">
         <div>
           <h1>Commission Profiles</h1>
-          <p>Configure retailer margin & distributor override slabs per white-label tenant.</p>
+          <p>Configure retailer margin &amp; distributor override slabs per white-label tenant.</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={openNew}>
-          + Create profile
+          <Plus size={16} />
+          Create Profile
         </button>
       </div>
 
@@ -163,9 +166,13 @@ export function CommissionPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={6} className="muted">Loading…</td></tr>
+                <tr>
+                  <td colSpan={6} style={{ color: 'var(--text-secondary)' }}>Loading…</td>
+                </tr>
               ) : profiles.length === 0 ? (
-                <tr><td colSpan={6} className="muted">No commission profiles found.</td></tr>
+                <tr>
+                  <td colSpan={6} style={{ color: 'var(--text-secondary)' }}>No commission profiles found.</td>
+                </tr>
               ) : (
                 profiles.map((p) => {
                   const first = p.rules?.[0] || {}
@@ -173,17 +180,28 @@ export function CommissionPage() {
                     <tr key={p.id}>
                       <td>
                         <strong>{p.name}</strong>
-                        <div className="muted" style={{ fontSize: '0.78rem' }}>{p.description || '—'}</div>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                          {p.description || '—'}
+                        </div>
                       </td>
                       <td><span className="badge badge-info">{p.profileType}</span></td>
-                      <td>{first.retailerPercent ?? 0}%</td>
-                      <td>{first.distributorPercent ?? 0}%</td>
+                      <td><strong>{first.retailerPercent ?? 0}%</strong></td>
+                      <td><strong>{first.distributorPercent ?? 0}%</strong></td>
                       <td>
-                        {p.isDefault ? <span className="badge badge-ok">DEFAULT</span> : <span className="muted">No</span>}
+                        {p.isDefault ? (
+                          <span className="badge badge-ok">DEFAULT</span>
+                        ) : (
+                          <span style={{ color: 'var(--text-secondary)' }}>No</span>
+                        )}
                       </td>
                       <td>
-                        <div className="actions-row">
-                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => openEdit(p)}>
+                        <div style={{ display: 'flex', gap: '0.45rem' }}>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => openEdit(p)}
+                          >
+                            <Edit3 size={13} />
                             Edit
                           </button>
                           {!p.isDefault ? (
@@ -192,6 +210,7 @@ export function CommissionPage() {
                               className="btn btn-danger btn-sm"
                               onClick={() => void handleDelete(p)}
                             >
+                              <Trash2 size={13} />
                               Delete
                             </button>
                           ) : null}
@@ -207,24 +226,34 @@ export function CommissionPage() {
       </section>
 
       {showModal ? (
-        <div className="modal-backdrop">
-          <form className="modal-card" onSubmit={handleSave} style={{ maxWidth: 480 }}>
-            <div className="modal-header">
-              <h2>{editing ? 'Edit Commission Profile' : 'New Commission Profile'}</h2>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowModal(false)}>Close</button>
-            </div>
-            <div className="field">
-              <label>Profile Name</label>
-              <input required value={name} onChange={(e) => setName(e.target.value)} />
-            </div>
-            <div className="field">
-              <label>Description</label>
-              <input value={description} onChange={(e) => setDescription(e.target.value)} />
-            </div>
+        <Modal
+          title={editing ? 'Edit Commission Profile' : 'New Commission Profile'}
+          onClose={() => setShowModal(false)}
+          maxWidth={480}
+        >
+          <form onSubmit={handleSave}>
             <div className="form-grid">
-              <div className="field">
+              <div className="form-field full">
+                <label>Profile Name</label>
+                <input
+                  className="input"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+              <div className="form-field full">
+                <label>Description</label>
+                <input
+                  className="input"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
+              <div className="form-field">
                 <label>Retailer Commission (%)</label>
                 <input
+                  className="input"
                   type="number"
                   step="0.01"
                   min={0}
@@ -232,9 +261,10 @@ export function CommissionPage() {
                   onChange={(e) => setRetailerPercent(e.target.value)}
                 />
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Distributor Margin (%)</label>
                 <input
+                  className="input"
                   type="number"
                   step="0.01"
                   min={0}
@@ -242,21 +272,28 @@ export function CommissionPage() {
                   onChange={(e) => setDistributorPercent(e.target.value)}
                 />
               </div>
+              <div className="form-field full">
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={isDefault}
+                    onChange={(e) => setIsDefault(e.target.checked)}
+                  />
+                  Set as tenant default profile
+                </label>
+              </div>
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
-              <input
-                type="checkbox"
-                checked={isDefault}
-                onChange={(e) => setIsDefault(e.target.checked)}
-              />
-              Set as tenant default profile
-            </label>
             <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowModal(false)}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>Save</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setShowModal(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                <Percent size={15} />
+                {saving ? 'Saving…' : 'Save Profile'}
+              </button>
             </div>
           </form>
-        </div>
+        </Modal>
       ) : null}
     </div>
   )

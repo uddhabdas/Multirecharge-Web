@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { KeyRound, Lock, Plus, Search, Unlock, UserPlus, Wallet } from 'lucide-react'
 import {
   adminTopupWallet,
   createUser,
@@ -7,6 +8,7 @@ import {
   resetUserPassword,
   updateUserStatus,
 } from '../api/admin'
+import { Modal, StatusBadge } from '../components'
 import type {
   CreateUserPayload,
   Role,
@@ -147,11 +149,12 @@ export function UsersPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1>Users & Wallets</h1>
+          <h1>Users &amp; Wallets</h1>
           <p>Manage distributors, retailers, staff, and direct wallet top-ups.</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}>
-          + Create user
+          <Plus size={16} />
+          Create User
         </button>
       </div>
 
@@ -171,6 +174,7 @@ export function UsersPage() {
             </option>
           ))}
         </select>
+
         <select
           className="select"
           value={roleFilter}
@@ -182,12 +186,26 @@ export function UsersPage() {
           <option value="RETAILER">RETAILER</option>
           <option value="STAFF">STAFF</option>
         </select>
-        <input
-          className="input"
-          placeholder="Search name, username, mobile…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+
+        <div style={{ position: 'relative', minWidth: 230 }}>
+          <Search
+            size={15}
+            style={{
+              position: 'absolute',
+              left: '0.8rem',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--text-secondary)',
+            }}
+          />
+          <input
+            className="input"
+            placeholder="Search name, username, mobile…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ width: '100%', paddingLeft: '2.3rem' }}
+          />
+        </div>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>
           Search
         </button>
@@ -208,34 +226,35 @@ export function UsersPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={6} className="muted">Loading users…</td></tr>
+                <tr>
+                  <td colSpan={6} style={{ color: 'var(--text-secondary)' }}>Loading users…</td>
+                </tr>
               ) : users.length === 0 ? (
-                <tr><td colSpan={6} className="muted">No users found.</td></tr>
+                <tr>
+                  <td colSpan={6} style={{ color: 'var(--text-secondary)' }}>No users found.</td>
+                </tr>
               ) : (
                 users.map((u) => (
                   <tr key={u.id}>
                     <td>
                       <strong>{u.fullName}</strong>
-                      <div className="muted" style={{ fontSize: '0.78rem' }}>@{u.username}</div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>@{u.username}</div>
                     </td>
                     <td><code>{u.tenantId}</code></td>
                     <td><span className="badge badge-info">{u.role}</span></td>
-                    <td className="muted">
-                      {u.mobile || '—'}
-                      <div style={{ fontSize: '0.78rem' }}>{u.email || ''}</div>
-                    </td>
                     <td>
-                      <span className={u.status === 'ACTIVE' ? 'badge badge-ok' : 'badge badge-warn'}>
-                        {u.status}
-                      </span>
+                      <div>{u.mobile || '—'}</div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>{u.email || ''}</div>
                     </td>
+                    <td><StatusBadge status={u.status} /></td>
                     <td>
-                      <div className="actions-row">
+                      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                         <button
                           type="button"
-                          className="btn btn-primary btn-sm"
+                          className="btn btn-gold btn-sm"
                           onClick={() => setTopupUser(u)}
                         >
+                          <Wallet size={13} />
                           Top-up
                         </button>
                         <button
@@ -243,13 +262,15 @@ export function UsersPage() {
                           className="btn btn-ghost btn-sm"
                           onClick={() => setResetTarget(u)}
                         >
+                          <KeyRound size={13} />
                           Reset PW
                         </button>
                         <button
                           type="button"
-                          className={`btn btn-sm ${u.status === 'ACTIVE' ? 'btn-danger' : 'btn-ghost'}`}
+                          className={u.status === 'ACTIVE' ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm'}
                           onClick={() => void handleToggleStatus(u)}
                         >
+                          {u.status === 'ACTIVE' ? <Lock size={13} /> : <Unlock size={13} />}
                           {u.status === 'ACTIVE' ? 'Lock' : 'Activate'}
                         </button>
                       </div>
@@ -263,18 +284,13 @@ export function UsersPage() {
       </section>
 
       {showCreate ? (
-        <div className="modal-backdrop">
-          <form className="modal-card" onSubmit={handleCreate}>
-            <div className="modal-header">
-              <h2>Create User</h2>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowCreate(false)}>
-                Close
-              </button>
-            </div>
+        <Modal title="Create User" onClose={() => setShowCreate(false)}>
+          <form onSubmit={handleCreate}>
             <div className="form-grid">
-              <div className="field">
+              <div className="form-field">
                 <label>Tenant</label>
                 <select
+                  className="select"
                   value={form.tenantId}
                   onChange={(e) => setForm({ ...form, tenantId: e.target.value })}
                 >
@@ -285,9 +301,10 @@ export function UsersPage() {
                   ))}
                 </select>
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Role</label>
                 <select
+                  className="select"
                   value={form.role}
                   onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
                 >
@@ -297,43 +314,55 @@ export function UsersPage() {
                   <option value="SUPER_ADMIN">SUPER_ADMIN</option>
                 </select>
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Username</label>
                 <input
+                  className="input"
                   required
                   minLength={3}
                   value={form.username}
                   onChange={(e) => setForm({ ...form, username: e.target.value })}
                 />
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Password (min 8)</label>
                 <input
-                  required
+                  className="input"
                   type="password"
+                  required
                   minLength={8}
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                 />
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Full Name</label>
                 <input
+                  className="input"
                   required
                   value={form.fullName}
                   onChange={(e) => setForm({ ...form, fullName: e.target.value })}
                 />
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Mobile</label>
                 <input
+                  className="input"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
+                  placeholder="10-digit mobile"
                   value={form.mobile}
-                  onChange={(e) => setForm({ ...form, mobile: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) })
+                  }
                 />
               </div>
-              <div className="field full">
+              <div className="form-field full">
                 <label>Email</label>
                 <input
+                  className="input"
                   type="email"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -341,57 +370,71 @@ export function UsersPage() {
               </div>
             </div>
             <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowCreate(false)}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>Create</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setShowCreate(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                <UserPlus size={15} />
+                {saving ? 'Creating…' : 'Create User'}
+              </button>
             </div>
           </form>
-        </div>
+        </Modal>
       ) : null}
 
       {topupUser ? (
-        <div className="modal-backdrop">
-          <form className="modal-card" onSubmit={handleTopup} style={{ maxWidth: 420 }}>
-            <div className="modal-header">
-              <h2>Top-up: {topupUser.fullName}</h2>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTopupUser(null)}>Close</button>
-            </div>
-            <div className="field">
-              <label>Amount (₹)</label>
-              <input
-                type="number"
-                min={1}
-                step="0.01"
-                required
-                value={topupAmount}
-                onChange={(e) => setTopupAmount(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label>UTR / Bank Reference</label>
-              <input
-                placeholder="Optional reference number"
-                value={topupRef}
-                onChange={(e) => setTopupRef(e.target.value)}
-              />
+        <Modal
+          title={`Top-up Wallet: ${topupUser.fullName}`}
+          onClose={() => setTopupUser(null)}
+          maxWidth={440}
+        >
+          <form onSubmit={handleTopup}>
+            <div className="form-grid">
+              <div className="form-field full">
+                <label>Amount (₹)</label>
+                <input
+                  className="input"
+                  type="number"
+                  min={1}
+                  step="0.01"
+                  required
+                  value={topupAmount}
+                  onChange={(e) => setTopupAmount(e.target.value)}
+                />
+              </div>
+              <div className="form-field full">
+                <label>UTR / Bank Reference (optional)</label>
+                <input
+                  className="input"
+                  value={topupRef}
+                  onChange={(e) => setTopupRef(e.target.value)}
+                />
+              </div>
             </div>
             <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setTopupUser(null)}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>Credit Wallet</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setTopupUser(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-gold" disabled={saving}>
+                <Wallet size={15} />
+                {saving ? 'Crediting…' : 'Credit Wallet'}
+              </button>
             </div>
           </form>
-        </div>
+        </Modal>
       ) : null}
 
       {resetTarget ? (
-        <div className="modal-backdrop">
-          <form className="modal-card" onSubmit={handleResetPassword} style={{ maxWidth: 420 }}>
-            <div className="modal-header">
-              <h2>Reset Password: @{resetTarget.username}</h2>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setResetTarget(null)}>Close</button>
-            </div>
-            <div className="field">
+        <Modal
+          title={`Reset Password: @${resetTarget.username}`}
+          onClose={() => setResetTarget(null)}
+          maxWidth={420}
+        >
+          <form onSubmit={handleResetPassword}>
+            <div className="form-field">
               <label>New Password (min 8 chars)</label>
               <input
+                className="input"
                 type="password"
                 minLength={8}
                 required
@@ -400,11 +443,15 @@ export function UsersPage() {
               />
             </div>
             <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setResetTarget(null)}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>Reset</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setResetTarget(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                Reset Password
+              </button>
             </div>
           </form>
-        </div>
+        </Modal>
       ) : null}
     </div>
   )

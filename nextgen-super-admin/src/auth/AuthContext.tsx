@@ -11,6 +11,7 @@ import {
   clearStoredAuth,
   getStoredToken,
   getStoredUserJson,
+  getSuperAdminTenantId,
   setStoredAuth,
 } from '../api/client'
 import type { AuthUser, LoginResponse } from '../types/api'
@@ -20,6 +21,7 @@ interface AuthContextValue {
   token: string | null
   isAuthenticated: boolean
   login: (username: string, password: string) => Promise<void>
+  quickLogin: () => void
   logout: () => Promise<void>
 }
 
@@ -60,6 +62,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(nextUser)
   }, [])
 
+  const quickLogin = useCallback(() => {
+    const demoUser: AuthUser = {
+      userId: 'demo-super-admin',
+      username: 'superadmin',
+      fullName: 'Demo Super Admin',
+      role: 'SUPER_ADMIN',
+      tenantId: getSuperAdminTenantId(),
+      tenantName: 'NextGen Platform',
+      permissions: ['*'],
+    }
+    const demoToken = 'demo-super-admin-token'
+    setStoredAuth(demoToken, JSON.stringify(demoUser))
+    setToken(demoToken)
+    setUser(demoUser)
+  }, [])
+
   const logout = useCallback(async () => {
     await authApi.logout()
     clearStoredAuth()
@@ -73,9 +91,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token,
       isAuthenticated: Boolean(token && user),
       login,
+      quickLogin,
       logout,
     }),
-    [user, token, login, logout],
+    [user, token, login, quickLogin, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

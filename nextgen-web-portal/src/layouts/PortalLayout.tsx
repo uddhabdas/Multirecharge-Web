@@ -1,13 +1,42 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import {
+  Bell,
+  ChevronDown,
+  Home,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Network,
+  ReceiptText,
+  Search,
+  Send,
+  Smartphone,
+  UserCircle2,
+  Wallet,
+  X,
+} from 'lucide-react'
 import { fetchUnreadCount } from '../api/portal'
 import { useAuth } from '../auth/AuthContext'
 import { useBranding } from '../auth/BrandingContext'
+import { NextGenLogo } from '../components'
+
+function getGreeting() {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Good Morning'
+  if (hour < 17) return 'Good Afternoon'
+  return 'Good Evening'
+}
 
 export function PortalLayout() {
   const { user, logout } = useAuth()
   const { branding } = useBranding()
+  const navigate = useNavigate()
+  const location = useLocation()
   const [unread, setUnread] = useState(0)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [quickSearch, setQuickSearch] = useState('')
+  const [servicesExpanded, setServicesExpanded] = useState(location.pathname.startsWith('/services'))
 
   useEffect(() => {
     fetchUnreadCount()
@@ -15,58 +44,273 @@ export function PortalLayout() {
       .catch(() => setUnread(0))
   }, [])
 
+  useEffect(() => {
+    if (location.pathname.startsWith('/services')) {
+      setServicesExpanded(true)
+    }
+  }, [location.pathname])
+
   const isDistributor = user?.role === 'DISTRIBUTOR'
+  const initials = (user?.fullName || user?.username || 'NP')
+    .split(' ')
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (quickSearch.trim()) {
+      navigate('/transactions')
+    }
+  }
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <div>
-          <div className="brand-mark">
-            {branding.brandName}<span>Pay</span>
+      <div
+        className={`sidebar-overlay ${drawerOpen ? 'open' : ''}`}
+        onClick={() => setDrawerOpen(false)}
+      />
+
+      <aside className={`sidebar ${drawerOpen ? 'open' : ''}`}>
+        <div className="brand">
+          <div className="brand-logo-badge" style={{ background: branding.logoUrl ? 'transparent' : 'rgba(255,255,255,0.1)' }}>
+            {branding.logoUrl ? (
+              <img src={branding.logoUrl} alt={branding.brandName} />
+            ) : (
+              <NextGenLogo size={32} />
+            )}
           </div>
-          <div className="brand-sub">{branding.businessName}</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="brand-mark">{branding.brandName}</div>
+            <div className="brand-sub">{branding.businessName}</div>
+          </div>
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Close menu"
+            style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', border: 'none' }}
+          >
+            <X size={18} />
+          </button>
         </div>
 
         <nav className="nav">
-          <NavLink to="/" end className={({ isActive }) => (isActive ? 'active' : undefined)}>
-            Dashboard
+          <NavLink
+            to="/"
+            end
+            onClick={() => setDrawerOpen(false)}
+            className={({ isActive }) => (isActive ? 'active' : undefined)}
+          >
+            <span className="nav-link-inner">
+              <LayoutDashboard size={17} />
+              <span>Dashboard</span>
+            </span>
           </NavLink>
-          <NavLink to="/services" className={({ isActive }) => (isActive ? 'active' : undefined)}>
-            Recharge &amp; Bill Pay
+
+          <div>
+            <NavLink
+              to="/services"
+              onClick={() => {
+                setServicesExpanded((v) => !v)
+                setDrawerOpen(false)
+              }}
+              className={({ isActive }) => (isActive ? 'active' : undefined)}
+            >
+              <span className="nav-link-inner">
+                <Smartphone size={17} />
+                <span>Recharge &amp; Bill Pay</span>
+              </span>
+              <ChevronDown
+                size={15}
+                style={{
+                  transform: servicesExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 160ms ease',
+                }}
+              />
+            </NavLink>
+            {servicesExpanded ? (
+              <div className="nav-sublinks">
+                <Link to="/services?tab=MOBILE" onClick={() => setDrawerOpen(false)}>
+                  Mobile Recharge
+                </Link>
+                <Link to="/services?tab=DTH" onClick={() => setDrawerOpen(false)}>
+                  DTH Recharge
+                </Link>
+                <Link to="/services?tab=BBPS" onClick={() => setDrawerOpen(false)}>
+                  BBPS (Bill Pay)
+                </Link>
+                <Link to="/services?tab=DMT" onClick={() => setDrawerOpen(false)}>
+                  DMT (Money Transfer)
+                </Link>
+              </div>
+            ) : null}
+          </div>
+
+          <NavLink
+            to="/services?tab=DMT"
+            onClick={() => setDrawerOpen(false)}
+            className={() => (location.search.includes('tab=DMT') ? 'active' : undefined)}
+          >
+            <span className="nav-link-inner">
+              <Send size={17} />
+              <span>DMT (Money Transfer)</span>
+            </span>
           </NavLink>
-          <NavLink to="/wallet" className={({ isActive }) => (isActive ? 'active' : undefined)}>
-            Wallet &amp; Passbook
+
+          <NavLink
+            to="/wallet"
+            onClick={() => setDrawerOpen(false)}
+            className={({ isActive }) => (isActive ? 'active' : undefined)}
+          >
+            <span className="nav-link-inner">
+              <Wallet size={17} />
+              <span>Wallet &amp; Passbook</span>
+            </span>
           </NavLink>
-          <NavLink to="/transactions" className={({ isActive }) => (isActive ? 'active' : undefined)}>
-            Transactions
+
+          <NavLink
+            to="/transactions"
+            onClick={() => setDrawerOpen(false)}
+            className={({ isActive }) => (isActive ? 'active' : undefined)}
+          >
+            <span className="nav-link-inner">
+              <ReceiptText size={17} />
+              <span>Transactions</span>
+            </span>
           </NavLink>
+
           {isDistributor ? (
-            <NavLink to="/distributor" className={({ isActive }) => (isActive ? 'active' : undefined)}>
-              Distributor Network
+            <NavLink
+              to="/distributor"
+              onClick={() => setDrawerOpen(false)}
+              className={({ isActive }) => (isActive ? 'active' : undefined)}
+            >
+              <span className="nav-link-inner">
+                <Network size={17} />
+                <span>Distributor Network</span>
+              </span>
             </NavLink>
           ) : null}
-          <NavLink to="/profile" className={({ isActive }) => (isActive ? 'active' : undefined)}>
-            <span>Notifications &amp; Account</span>
-            {unread > 0 ? <span className="badge badge-warn">{unread}</span> : null}
+
+          <NavLink
+            to="/profile"
+            onClick={() => setDrawerOpen(false)}
+            className={({ isActive }) => (isActive ? 'active' : undefined)}
+          >
+            <span className="nav-link-inner">
+              <Bell size={17} />
+              <span>Notifications</span>
+            </span>
+            {unread > 0 ? <span className="badge badge-magenta">{unread}</span> : null}
           </NavLink>
         </nav>
 
         <div className="sidebar-footer">
-          <div className="user-chip">
-            <strong>{user?.fullName || user?.username}</strong>
-            <span>
-              {user?.role} · {user?.tenantId}
-            </span>
+          <div className="tenant-powered-card">
+            <div className="brand-logo-badge" style={{ width: 32, height: 32, background: 'rgba(255,255,255,0.12)' }}>
+              {branding.logoUrl ? (
+                <img src={branding.logoUrl} alt={branding.brandName} />
+              ) : (
+                <NextGenLogo size={24} />
+              )}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <strong>{branding.brandName}</strong>
+              <span>{user?.role} · {user?.tenantId}</span>
+            </div>
           </div>
-          <button type="button" className="btn btn-ghost" style={{ width: '100%' }} onClick={() => void logout()}>
+          <button
+            type="button"
+            className="btn btn-sidebar-ghost"
+            style={{ width: '100%' }}
+            onClick={() => void logout()}
+          >
+            <LogOut size={16} />
             Sign out
           </button>
         </div>
       </aside>
 
-      <main className="main">
-        <Outlet />
-      </main>
+      <div className="main-wrapper">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open menu"
+            >
+              <Menu size={20} />
+            </button>
+            <div style={{ minWidth: 0 }}>
+              <div className="topbar-title">
+                {getGreeting()}, {user?.fullName || user?.username}
+              </div>
+              <div className="topbar-sub">
+                {user?.role} · {branding.brandName}
+              </div>
+            </div>
+          </div>
+
+          <div className="topbar-right">
+            <form className="topbar-search" onSubmit={handleSearchSubmit}>
+              <Search size={15} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+              <input
+                placeholder="Search transactions, mobile…"
+                value={quickSearch}
+                onChange={(e) => setQuickSearch(e.target.value)}
+              />
+            </form>
+
+            <Link to="/profile" className="icon-btn" aria-label="Notifications">
+              <Bell size={18} />
+              {unread > 0 ? <span className="icon-btn-dot">{unread}</span> : null}
+            </Link>
+
+            <Link to="/profile" style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+              <div className="topbar-avatar" title={user?.fullName || user?.username}>
+                {initials}
+              </div>
+              <div className="desktop-only" style={{ lineHeight: 1.2 }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 600 }}>{user?.fullName || user?.username}</div>
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{user?.role}</div>
+              </div>
+            </Link>
+          </div>
+        </header>
+
+        <main className="main">
+          <Outlet />
+        </main>
+      </div>
+
+      <nav className="bottom-nav" aria-label="Mobile Navigation">
+        <NavLink to="/" end className={({ isActive }) => (isActive ? 'active' : undefined)}>
+          <Home size={19} />
+          <span>Home</span>
+        </NavLink>
+        <NavLink to="/services" className={({ isActive }) => (isActive ? 'active' : undefined)}>
+          <Smartphone size={19} />
+          <span>Recharge</span>
+        </NavLink>
+        <NavLink to="/wallet" className={({ isActive }) => (isActive ? 'active' : undefined)}>
+          <Wallet size={19} />
+          <span>Wallet</span>
+        </NavLink>
+        <NavLink
+          to={isDistributor ? '/distributor' : '/transactions'}
+          className={({ isActive }) => (isActive ? 'active' : undefined)}
+        >
+          {isDistributor ? <Network size={19} /> : <ReceiptText size={19} />}
+          <span>{isDistributor ? 'Network' : 'Txns'}</span>
+        </NavLink>
+        <NavLink to="/profile" className={({ isActive }) => (isActive ? 'active' : undefined)}>
+          <UserCircle2 size={19} />
+          <span>Account</span>
+        </NavLink>
+      </nav>
     </div>
   )
 }

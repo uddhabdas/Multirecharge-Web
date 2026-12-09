@@ -1,4 +1,5 @@
 import type { ApiResponse } from '../types/api'
+import { getDemoResponse } from './demoMock'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 const TENANT_ID =
@@ -50,6 +51,9 @@ export async function apiRequest<T>(
   headers.set('X-Tenant-Id', TENANT_ID)
 
   const token = getStoredToken()
+  if (token?.startsWith('demo-')) {
+    return getDemoResponse<T>(path, options)
+  }
   if (token) {
     headers.set('Authorization', `Bearer ${token}`)
   }

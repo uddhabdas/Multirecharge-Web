@@ -25,6 +25,7 @@ interface AuthContextValue {
   token: string | null
   isAuthenticated: boolean
   login: (username: string, password: string, tenantId: string) => Promise<void>
+  quickLogin: (role?: 'RETAILER' | 'DISTRIBUTOR', tenantId?: string) => void
   logout: () => Promise<void>
 }
 
@@ -70,6 +71,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const quickLogin = useCallback(
+    (role: 'RETAILER' | 'DISTRIBUTOR' = 'RETAILER', tenantId = 'demo-tenant') => {
+      const normalizedTenant = tenantId.trim() || 'demo-tenant'
+      const isDistributor = role === 'DISTRIBUTOR'
+      const demoUser: AuthUser = {
+        userId: isDistributor ? 'demo-distributor' : 'demo-retailer',
+        username: isDistributor ? 'distributor' : 'retailer',
+        fullName: isDistributor ? 'Demo Distributor' : 'Demo Retailer',
+        role,
+        tenantId: normalizedTenant,
+        tenantName: 'DemoPay',
+        retailerId: isDistributor ? null : 'demo-retailer-1',
+        distributorId: isDistributor ? 'demo-distributor-1' : null,
+      }
+      const demoToken = `demo-${role.toLowerCase()}-token`
+      setActiveTenantId(normalizedTenant)
+      setStoredAuth(demoToken, JSON.stringify(demoUser))
+      setToken(demoToken)
+      setUser(demoUser)
+    },
+    [],
+  )
+
   const logout = useCallback(async () => {
     await cleanupPushNotifications()
     await portalApi.logout()
@@ -84,9 +108,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token,
       isAuthenticated: Boolean(token && user),
       login,
+      quickLogin,
       logout,
     }),
-    [user, token, login, logout],
+    [user, token, login, quickLogin, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

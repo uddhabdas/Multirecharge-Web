@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Bell, Building2, Check, CheckCheck, KeyRound, Megaphone, User } from 'lucide-react'
 import {
   changePassword,
   listNotifications,
@@ -6,10 +7,12 @@ import {
   markNotificationRead,
 } from '../api/portal'
 import { useAuth } from '../auth/AuthContext'
+import { useBranding } from '../auth/BrandingContext'
 import type { NotificationItem } from '../types/api'
 
 export function ProfilePage() {
   const { user } = useAuth()
+  const { branding } = useBranding()
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -53,9 +56,10 @@ export function ProfilePage() {
       <div className="page-header">
         <div>
           <h1>Notifications &amp; Account</h1>
-          <p>Account profile, security settings, and real-time alerts.</p>
+          <p>Account profile, tenant details, security settings, and real-time alerts.</p>
         </div>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleReadAll()}>
+          <CheckCheck size={15} />
           Mark all read
         </button>
       </div>
@@ -65,63 +69,119 @@ export function ProfilePage() {
 
       <div className="grid-2">
         <section className="panel">
-          <h2>Notifications</h2>
-          <div className="stack">
+          <div className="panel-header">
+            <h2>Notifications</h2>
+            <span className="badge badge-info">
+              <Bell size={12} /> {notifications.filter((n) => !n.isRead).length} unread
+            </span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
             {notifications.length === 0 ? (
-              <p className="muted">No notifications yet.</p>
+              <p style={{ color: 'var(--text-secondary)', margin: 0 }}>No notifications yet.</p>
             ) : (
-              notifications.map((n) => (
-                <div
-                  key={n.id}
-                  style={{
-                    padding: '0.75rem',
-                    borderRadius: 10,
-                    border: '1px solid var(--border)',
-                    background: n.isRead ? 'transparent' : 'rgba(20, 184, 166, 0.08)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <strong>{n.title}</strong>
-                    {!n.isRead ? (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => void markNotificationRead(n.id).then(load)}
-                      >
-                        Mark read
-                      </button>
-                    ) : null}
+              notifications.map((n) => {
+                const isPromo =
+                  n.notificationType?.toUpperCase().includes('PROMO') ||
+                  n.priority?.toUpperCase() === 'PROMO'
+                return (
+                  <div
+                    key={n.id}
+                    style={{
+                      padding: '0.85rem',
+                      borderRadius: 12,
+                      border: '1px solid var(--border)',
+                      background: n.isRead ? 'var(--surface)' : 'var(--surface-secondary)',
+                      display: 'flex',
+                      gap: '0.75rem',
+                      alignItems: 'flex-start',
+                    }}
+                  >
+                    <div className={`stat-icon ${isPromo ? 'magenta' : 'purple'}`}>
+                      {isPromo ? <Megaphone size={16} /> : <Bell size={16} />}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <strong style={{ fontSize: '0.9rem' }}>{n.title}</strong>
+                        {!n.isRead ? (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => void markNotificationRead(n.id).then(load)}
+                          >
+                            <Check size={13} />
+                            Mark read
+                          </button>
+                        ) : null}
+                      </div>
+                      {n.body ? (
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', marginTop: 4 }}>
+                          {n.body}
+                        </div>
+                      ) : null}
+                      <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.4rem', alignItems: 'center' }}>
+                        {isPromo ? <span className="badge badge-magenta">Promotion</span> : null}
+                        <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                          {new Date(n.createdAt).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="muted" style={{ fontSize: '0.88rem', marginTop: 4 }}>{n.body}</div>
-                </div>
-              ))
+                )
+              })
             )}
           </div>
         </section>
 
-        <div className="stack">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
           <section className="panel">
-            <h2>Profile</h2>
-            <div className="kv-row"><span>Full Name</span><strong>{user?.fullName}</strong></div>
-            <div className="kv-row"><span>Username</span><strong>@{user?.username}</strong></div>
-            <div className="kv-row"><span>Role</span><strong>{user?.role}</strong></div>
-            <div className="kv-row"><span>Tenant</span><strong>{user?.tenantId}</strong></div>
+            <div className="panel-header">
+              <h2>Account Profile</h2>
+              <div className="stat-icon purple"><User size={16} /></div>
+            </div>
+            <div className="receipt-rows" style={{ borderTop: 'none', paddingTop: 0 }}>
+              <div className="receipt-row"><span>Full Name</span><strong>{user?.fullName}</strong></div>
+              <div className="receipt-row"><span>Username</span><strong>@{user?.username}</strong></div>
+              <div className="receipt-row"><span>Role</span><span className="badge badge-info">{user?.role}</span></div>
+              <div className="receipt-row"><span>Tenant ID</span><code>{user?.tenantId}</code></div>
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <h2>Tenant Branding</h2>
+              <div className="stat-icon gold"><Building2 size={16} /></div>
+            </div>
+            <div className="receipt-rows" style={{ borderTop: 'none', paddingTop: 0 }}>
+              <div className="receipt-row"><span>Brand Name</span><strong>{branding.brandName}</strong></div>
+              <div className="receipt-row"><span>Business Name</span><strong>{branding.businessName}</strong></div>
+              {branding.contactEmail ? (
+                <div className="receipt-row"><span>Support Email</span><strong>{branding.contactEmail}</strong></div>
+              ) : null}
+              {branding.contactPhone ? (
+                <div className="receipt-row"><span>Support Phone</span><strong>{branding.contactPhone}</strong></div>
+              ) : null}
+            </div>
           </section>
 
           <form className="panel" onSubmit={handleChangePassword}>
-            <h2>Change Password</h2>
-            <div className="field">
+            <div className="panel-header">
+              <h2>Change Password</h2>
+              <div className="stat-icon purple"><KeyRound size={16} /></div>
+            </div>
+            <div className="form-field" style={{ marginBottom: '0.85rem' }}>
               <label>Current Password</label>
               <input
+                className="input"
                 required
                 type="password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
               />
             </div>
-            <div className="field">
+            <div className="form-field" style={{ marginBottom: '1rem' }}>
               <label>New Password (min 8 chars)</label>
               <input
+                className="input"
                 required
                 type="password"
                 minLength={8}
@@ -129,7 +189,9 @@ export function ProfilePage() {
                 onChange={(e) => setNewPassword(e.target.value)}
               />
             </div>
-            <button type="submit" className="btn btn-primary">Update Password</button>
+            <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+              Update Password
+            </button>
           </form>
         </div>
       </div>

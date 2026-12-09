@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Download, FileText, Percent, Search, ShieldAlert, TrendingUp, Wallet } from 'lucide-react'
 import {
   downloadTransactionsCsv,
   fetchAuditLogs,
@@ -6,16 +7,13 @@ import {
   fetchReportTransactions,
   listTenants,
 } from '../api/admin'
+import { inr, StatCard, StatusBadge } from '../components'
 import type {
   AuditLogItem,
   ReportSummary,
   TenantSummary,
   TransactionItem,
 } from '../types/api'
-
-function inr(v?: number) {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(v ?? 0)
-}
 
 export function ReportsPage() {
   const [tab, setTab] = useState<'txns' | 'audit'>('txns')
@@ -76,10 +74,11 @@ export function ReportsPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1>Reports & Audit</h1>
+          <h1>Reports &amp; Audit</h1>
           <p>Platform settlement volume, commission analytics, CSV export, and audit trails.</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => void handleExport()}>
+          <Download size={16} />
           Export CSV
         </button>
       </div>
@@ -87,22 +86,30 @@ export function ReportsPage() {
       {error ? <div className="error-box">{error}</div> : null}
 
       <div className="grid-stats">
-        <div className="stat">
-          <div className="label">Success Volume ({summary?.successCount ?? 0} txns)</div>
-          <div className="value">{inr(summary?.successVolume)}</div>
-        </div>
-        <div className="stat">
-          <div className="label">Net Debited</div>
-          <div className="value">{inr(summary?.totalDeductedAmount)}</div>
-        </div>
-        <div className="stat">
-          <div className="label">Retailer Commission</div>
-          <div className="value">{inr(summary?.totalRetailerCommission)}</div>
-        </div>
-        <div className="stat">
-          <div className="label">Distributor Margin</div>
-          <div className="value">{inr(summary?.totalDistributorMargin)}</div>
-        </div>
+        <StatCard
+          label={`Success Volume (${summary?.successCount ?? 0} txns)`}
+          value={inr(summary?.successVolume)}
+          icon={<TrendingUp size={20} />}
+          tone="purple"
+        />
+        <StatCard
+          label="Net Debited"
+          value={inr(summary?.totalDeductedAmount)}
+          icon={<Wallet size={20} />}
+          tone="gold"
+        />
+        <StatCard
+          label="Retailer Commission"
+          value={inr(summary?.totalRetailerCommission)}
+          icon={<Percent size={20} />}
+          tone="green"
+        />
+        <StatCard
+          label="Distributor Margin"
+          value={inr(summary?.totalDistributorMargin)}
+          icon={<Percent size={20} />}
+          tone="magenta"
+        />
       </div>
 
       <div className="toolbar">
@@ -118,30 +125,45 @@ export function ReportsPage() {
           <option value="PENDING">PENDING</option>
           <option value="FAILED">FAILED</option>
         </select>
-        <input
-          className="input"
-          placeholder="Search account / operator / ref…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div style={{ position: 'relative', minWidth: 230 }}>
+          <Search
+            size={15}
+            style={{
+              position: 'absolute',
+              left: '0.8rem',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--text-secondary)',
+            }}
+          />
+          <input
+            className="input"
+            placeholder="Search account / operator / ref…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ width: '100%', paddingLeft: '2.3rem' }}
+          />
+        </div>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>
           Apply
         </button>
       </div>
 
-      <div className="tabs">
+      <div className="tabs" style={{ marginBottom: '1rem' }}>
         <button
           type="button"
-          className={`tab-btn ${tab === 'txns' ? 'active' : ''}`}
+          className={`tab ${tab === 'txns' ? 'active' : ''}`}
           onClick={() => setTab('txns')}
         >
+          <FileText size={14} />
           Transactions ({txns.length})
         </button>
         <button
           type="button"
-          className={`tab-btn ${tab === 'audit' ? 'active' : ''}`}
+          className={`tab ${tab === 'audit' ? 'active' : ''}`}
           onClick={() => setTab('audit')}
         >
+          <ShieldAlert size={14} />
           Audit Logs ({audits.length})
         </button>
       </div>
@@ -164,32 +186,28 @@ export function ReportsPage() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={8} className="muted">Loading…</td></tr>
+                  <tr>
+                    <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>Loading…</td>
+                  </tr>
                 ) : txns.length === 0 ? (
-                  <tr><td colSpan={8} className="muted">No transactions found.</td></tr>
+                  <tr>
+                    <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>No transactions found.</td>
+                  </tr>
                 ) : (
                   txns.map((t) => (
                     <tr key={t.id}>
                       <td><code>{t.transactionIdDisplay}</code></td>
                       <td>{t.transactionType}</td>
                       <td>{t.accountNumber || '—'}</td>
-                      <td>{inr(t.requestAmount)}</td>
-                      <td>{inr(t.realizedCommissionAmount)}</td>
-                      <td>{inr(t.finalDeductedAmount)}</td>
-                      <td>
-                        <span
-                          className={
-                            t.status === 'SUCCESS'
-                              ? 'badge badge-ok'
-                              : t.status === 'FAILED'
-                                ? 'badge badge-danger'
-                                : 'badge badge-warn'
-                          }
-                        >
-                          {t.status}
-                        </span>
+                      <td><strong>{inr(t.requestAmount)}</strong></td>
+                      <td style={{ color: 'var(--success)', fontWeight: 600 }}>
+                        {inr(t.realizedCommissionAmount)}
                       </td>
-                      <td className="muted">{new Date(t.createdAt).toLocaleString()}</td>
+                      <td>{inr(t.finalDeductedAmount)}</td>
+                      <td><StatusBadge status={t.status} /></td>
+                      <td style={{ color: 'var(--text-secondary)' }}>
+                        {new Date(t.createdAt).toLocaleString()}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -210,16 +228,26 @@ export function ReportsPage() {
                 </tr>
               </thead>
               <tbody>
-                {audits.map((a) => (
-                  <tr key={a.id}>
-                    <td><span className="badge badge-info">{a.eventType}</span></td>
-                    <td><code>{a.tenantId || '—'}</code></td>
-                    <td>{a.actorUsername || 'system'}</td>
-                    <td className="muted">{a.targetType || ''} {a.targetId ? a.targetId.slice(0, 8) : ''}</td>
-                    <td>{a.summary || '—'}</td>
-                    <td className="muted">{new Date(a.createdAt).toLocaleString()}</td>
+                {audits.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ color: 'var(--text-secondary)' }}>No audit logs found.</td>
                   </tr>
-                ))}
+                ) : (
+                  audits.map((a) => (
+                    <tr key={a.id}>
+                      <td><span className="badge badge-info">{a.eventType}</span></td>
+                      <td><code>{a.tenantId || '—'}</code></td>
+                      <td><strong>{a.actorUsername || 'system'}</strong></td>
+                      <td style={{ color: 'var(--text-secondary)' }}>
+                        {a.targetType ? `${a.targetType} ${a.targetId?.slice(0, 8) || ''}` : '—'}
+                      </td>
+                      <td>{a.summary || '—'}</td>
+                      <td style={{ color: 'var(--text-secondary)' }}>
+                        {new Date(a.createdAt).toLocaleString()}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
