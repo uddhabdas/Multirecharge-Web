@@ -3,6 +3,7 @@ import {
   getStoredToken,
   getSuperAdminTenantId,
 } from './client'
+import { resolveApiBaseUrl } from '../native/platform'
 import type {
   AdapterInfo,
   AdminDashboard,
@@ -11,6 +12,7 @@ import type {
   CommissionRule,
   CreateTenantPayload,
   CreateUserPayload,
+  DisputeStatus,
   FundRequestItem,
   FundRequestStatus,
   PageResponse,
@@ -27,7 +29,7 @@ import type {
   UserSummary,
 } from '../types/api'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
+const API_BASE = resolveApiBaseUrl()
 
 export function fetchAdminDashboard() {
   return apiRequest<AdminDashboard>('/v1/dashboard/admin')
@@ -303,4 +305,36 @@ export async function downloadTransactionsCsv(params: {
   a.download = 'nextgen-transactions.csv'
   a.click()
   URL.revokeObjectURL(url)
+}
+
+export interface DisputeItem {
+  id: string
+  tenantId: string
+  transactionId: string
+  raisedByUserId: string
+  reason: string
+  status: DisputeStatus
+  resolutionNotes?: string
+  createdAt: string
+}
+
+export function listDisputes(page = 0) {
+  return apiRequest<PageResponse<DisputeItem>>(`/v1/disputes?page=${page}&size=25`)
+}
+
+export function resolveDispute(id: string, status: DisputeStatus, notes: string) {
+  return apiRequest<DisputeItem>(`/v1/disputes/${id}/resolve`, {
+    method: 'POST',
+    body: JSON.stringify({ status, notes }),
+  })
+}
+
+export function updateTenantBranding(
+  tenantId: string,
+  payload: Partial<CreateTenantPayload> & { logoUrl?: string },
+) {
+  return apiRequest<TenantSummary>(`/v1/tenants/${encodeURIComponent(tenantId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
 }

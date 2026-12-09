@@ -1,19 +1,36 @@
-import { useEffect, useState } from 'react'
-import { CheckCircle2, RefreshCw, XCircle } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { CheckCircle2, CreditCard, RefreshCw, XCircle } from 'lucide-react'
 import {
   approveFundRequest,
   listFundRequests,
+  listTenants,
   rejectFundRequest,
 } from '../api/admin'
-import { inr, Modal, StatusBadge } from '../components'
-import type { FundRequestItem, FundRequestStatus } from '../types/api'
+import {
+  ActionMenu,
+  ConfirmModal,
+  inr,
+  Pagination,
+  shortDate,
+  SkeletonList,
+  StatusBadge,
+  useToast,
+} from '../components'
+import type { FundRequestItem, FundRequestStatus, TenantSummary } from '../types/api'
 
 export function FundRequestsPage() {
+  const { showToast } = useToast()
   const [items, setItems] = useState<FundRequestItem[]>([])
+  const [tenants, setTenants] = useState<TenantSummary[]>([])
+  const [tenantFilter, setTenantFilter] = useState('')
   const [status, setStatus] = useState<FundRequestStatus | ''>('PENDING')
+  const [dateFilter, setDateFilter] = useState('')
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalElements, setTotalElements] = useState(0)
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const [confirmAction, setConfirmAction] = useState<{
     type: 'approve' | 'reject'
     item: FundRequestItem
@@ -21,22 +38,31 @@ export function FundRequestsPage() {
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
 
-  async function load() {
-    setLoading(true)
-    setError(null)
-    try {
-      const page = await listFundRequests(status)
-      setItems(page.content)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load fund requests')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const load = useCallback(
+    async (targetPage = page) => {
+      setLoading(true)
+      setError(null)
+      try {
+        const [resPage, tList] = await Promise.all([
+          listFundRequests(status, targetPage),
+          listTenants(),
+        ])
+        setItems(resPage.content)
+        setTotalPages(Math.max(resPage.totalPages, 1))
+        setTotalElements(resPage.totalElements)
+        setTenants(tList)
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Failed to load fund requests')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [status, page],
+  )
 
   useEffect(() => {
-    void load()
-  }, [status])
+    void load(page)
+  }, [status, page])
 
   async function executeAction() {
     if (!confirmAction) return
@@ -46,20 +72,26 @@ export function FundRequestsPage() {
       const { type, item } = confirmAction
       if (type === 'approve') {
         await approveFundRequest(item.id, notes.trim() || 'Approved by Super Admin')
-        setNotice(`Approved ${inr(item.amount)} for ${item.tenantId}.`)
+        showToast(`Approved ${inr(item.amount)} for ${item.tenantId}`, 'success')
       } else {
         await rejectFundRequest(item.id, notes.trim() || 'Rejected by Super Admin')
-        setNotice(`Rejected request ${item.id.slice(0, 8)}.`)
+        showToast(`Rejected request ${item.id.slice(0, 8)}`, 'info')
       }
       setConfirmAction(null)
       setNotes('')
-      await load()
+      await load(page)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action failed')
+      showToast(e instanceof Error ? e.message : 'Action failed', 'error')
     } finally {
       setSaving(false)
     }
   }
+
+  const filtered = items.filter((f) => {
+    if (tenantFilter && f.tenantId !== tenantFilter) return false
+    if (dateFilter && !f.createdAt.startsWith(dateFilter)) return false
+    return true
+  })
 
   return (
     <div>
@@ -68,73 +100,98 @@ export function FundRequestsPage() {
           <h1>Fund Requests</h1>
           <p>Approve or reject wallet load requests from tenants, distributors, and retailers.</p>
         </div>
-      </div>
-
-      {error ? <div className="error-box">{error}</div> : null}
-      {notice ? <div className="ok-box">{notice}</div> : null}
-
-      <div className="toolbar">
-        <select
-          className="select"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as FundRequestStatus | '')}
-        >
-          <option value="PENDING">PENDING</option>
-          <option value="APPROVED">APPROVED</option>
-          <option value="REJECTED">REJECTED</option>
-          <option value="">All Statuses</option>
-        </select>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => void load(page)}>
           <RefreshCw size={14} />
           Refresh
         </button>
       </div>
 
+      {error ? <div className="error-box">{error}</div> : null}
+
+      <div className="toolbar">
+        <select
+          className="select"
+          value={tenantFilter}
+          onChange={(e) => setTenantFilter(e.target.value)}
+        >
+          <option value="">All Tenants</option>
+          {tenants.map((t) => (
+            <option key={t.tenantId} value={t.tenantId}>
+              {t.brandName} ({t.tenantId})
+            </option>
+          ))}
+        </select>
+
+        <select
+          className="select"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value as FundRequestStatus | '')
+            setPage(0)
+          }}
+        >
+          <option value="PENDING">Pending</option>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+          <option value="">All Status</option>
+        </select>
+
+        <input
+          type="date"
+          className="input"
+          value={dateFilter}
+          onChange={(e) => setDateFilter(e.target.value)}
+          aria-label="Filter by date"
+        />
+      </div>
+
       <section className="panel">
-        <div className="table-wrap">
+        <div className="table-wrap desktop-only">
           <table>
             <thead>
               <tr>
+                <th>#</th>
                 <th>Tenant</th>
                 <th>Requester</th>
                 <th>Amount</th>
                 <th>Mode / UTR</th>
                 <th>Status</th>
-                <th>Created</th>
-                <th>Actions</th>
+                <th>Date</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} style={{ color: 'var(--text-secondary)' }}>Loading requests…</td>
+                  <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>Loading requests…</td>
                 </tr>
-              ) : items.length === 0 ? (
+              ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ color: 'var(--text-secondary)' }}>No fund requests found.</td>
+                  <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>No fund requests found.</td>
                 </tr>
               ) : (
-                items.map((f) => (
+                filtered.map((f, idx) => (
                   <tr key={f.id}>
+                    <td style={{ color: 'var(--text-secondary)' }}>{page * 25 + idx + 1}</td>
                     <td><code>{f.tenantId}</code></td>
                     <td>
                       <strong>{f.requesterOwnerType}</strong>
-                      <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                      <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
                         {f.requesterOwnerId.slice(0, 8)}…
                       </div>
                     </td>
                     <td><strong>{inr(f.amount)}</strong></td>
                     <td>
                       <span className="badge badge-info">{f.paymentMode}</span>{' '}
-                      <span style={{ color: 'var(--text-secondary)' }}>{f.bankReference || '—'}</span>
+                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                        {f.bankReference || '—'}
+                      </span>
                     </td>
                     <td><StatusBadge status={f.status} /></td>
-                    <td style={{ color: 'var(--text-secondary)' }}>
-                      {new Date(f.createdAt).toLocaleString()}
-                    </td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{shortDate(f.createdAt)}</td>
                     <td>
                       {f.status === 'PENDING' ? (
-                        <div style={{ display: 'flex', gap: '0.45rem' }}>
+                        <div style={{ display: 'flex', gap: '0.4rem' }}>
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"
@@ -143,7 +200,7 @@ export function FundRequestsPage() {
                               setConfirmAction({ type: 'approve', item: f })
                             }}
                           >
-                            <CheckCircle2 size={14} />
+                            <CheckCircle2 size={13} />
                             Approve
                           </button>
                           <button
@@ -154,12 +211,14 @@ export function FundRequestsPage() {
                               setConfirmAction({ type: 'reject', item: f })
                             }}
                           >
-                            <XCircle size={14} />
+                            <XCircle size={13} />
                             Reject
                           </button>
                         </div>
                       ) : (
-                        <span style={{ color: 'var(--text-secondary)' }}>{f.reviewNotes || '—'}</span>
+                        <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                          {f.reviewNotes || '—'}
+                        </span>
                       )}
                     </td>
                   </tr>
@@ -168,46 +227,97 @@ export function FundRequestsPage() {
             </tbody>
           </table>
         </div>
+
+        <div className="mobile-only">
+          {loading ? (
+            <SkeletonList count={4} />
+          ) : filtered.length === 0 ? (
+            <div style={{ color: 'var(--text-secondary)', fontSize: '0.86rem' }}>No fund requests found.</div>
+          ) : (
+            <div className="admin-mobile-list">
+              {filtered.map((f) => (
+                <div key={f.id} className="mobile-card">
+                  <div className="mobile-card-row">
+                    <div className="mobile-card-left">
+                      <div className="mobile-card-icon">
+                        <CreditCard size={17} />
+                      </div>
+                      <div>
+                        <strong style={{ fontSize: '0.88rem' }}>{f.tenantId}</strong>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 600 }}>
+                          {inr(f.amount)} · {f.paymentMode}
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                          {shortDate(f.createdAt)} {f.bankReference ? `· UTR ${f.bankReference}` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <StatusBadge status={f.status} />
+                      {f.status === 'PENDING' ? (
+                        <ActionMenu
+                          items={[
+                            {
+                              label: 'Approve Request',
+                              icon: <CheckCircle2 size={14} />,
+                              onClick: () => {
+                                setNotes('Approved by Super Admin')
+                                setConfirmAction({ type: 'approve', item: f })
+                              },
+                            },
+                            {
+                              label: 'Reject Request',
+                              icon: <XCircle size={14} />,
+                              danger: true,
+                              onClick: () => {
+                                setNotes('Rejected by Super Admin')
+                                setConfirmAction({ type: 'reject', item: f })
+                              },
+                            },
+                          ]}
+                        />
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalElements={totalElements}
+          pageSize={25}
+          onPageChange={setPage}
+        />
       </section>
 
       {confirmAction ? (
-        <Modal
-          title={confirmAction.type === 'approve' ? 'Confirm Fund Approval' : 'Confirm Fund Rejection'}
+        <ConfirmModal
+          title={confirmAction.type === 'approve' ? 'Approve Fund Request?' : 'Reject Fund Request?'}
+          message={
+            confirmAction.type === 'approve'
+              ? 'Are you sure you want to approve this fund request?'
+              : 'Are you sure you want to reject this fund request?'
+          }
+          rows={[
+            { label: 'Tenant', value: confirmAction.item.tenantId },
+            { label: 'Requester', value: confirmAction.item.requesterOwnerType },
+            { label: 'Amount', value: inr(confirmAction.item.amount) },
+            { label: 'Payment Mode', value: confirmAction.item.paymentMode },
+            { label: 'UTR / Reference', value: confirmAction.item.bankReference || '—' },
+          ]}
+          notesLabel="Review Notes"
+          notes={notes}
+          onNotesChange={setNotes}
+          confirmLabel={confirmAction.type === 'approve' ? 'Approve' : 'Reject'}
+          confirmTone={confirmAction.type === 'approve' ? 'primary' : 'danger'}
+          busy={saving}
+          onConfirm={() => void executeAction()}
           onClose={() => setConfirmAction(null)}
-          maxWidth={460}
-        >
-          <p style={{ marginTop: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            {confirmAction.type === 'approve' ? 'Approve wallet credit of ' : 'Reject fund request of '}
-            <strong style={{ color: 'var(--text-primary)' }}>{inr(confirmAction.item.amount)}</strong> for tenant{' '}
-            <code>{confirmAction.item.tenantId}</code>?
-          </p>
-          <div className="form-field">
-            <label>Review Notes</label>
-            <input
-              className="input"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Optional remarks"
-            />
-          </div>
-          <div className="modal-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setConfirmAction(null)}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              className={confirmAction.type === 'approve' ? 'btn btn-primary' : 'btn btn-danger'}
-              onClick={() => void executeAction()}
-            >
-              {saving
-                ? 'Processing…'
-                : confirmAction.type === 'approve'
-                  ? 'Confirm Approve'
-                  : 'Confirm Reject'}
-            </button>
-          </div>
-        </Modal>
+        />
       ) : null}
     </div>
   )

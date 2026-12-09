@@ -1,12 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Building2, Plus, RefreshCw, Search, Settings2 } from 'lucide-react'
+import { Building2, Palette, Plus, Power, RefreshCw, Search, Settings2 } from 'lucide-react'
 import {
   createTenant,
   listTenants,
+  updateTenantBranding,
   updateTenantStatus,
   updateTenantSubscription,
 } from '../api/admin'
-import { Modal, StatusBadge } from '../components'
+import {
+  ActionMenu,
+  ConfirmModal,
+  Modal,
+  Pagination,
+  SkeletonList,
+  StatusBadge,
+  useToast,
+} from '../components'
 import type {
   CreateTenantPayload,
   SubscriptionPlan,
@@ -31,13 +40,19 @@ const EMPTY_FORM: CreateTenantPayload = {
   adminFullName: '',
 }
 
+const PAGE_SIZE = 10
+
 export function TenantsPage() {
+  const { showToast } = useToast()
   const [tenants, setTenants] = useState<TenantSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<TenantStatus | ''>('')
+  const [planFilter, setPlanFilter] = useState<SubscriptionPlan | ''>('')
+  const [page, setPage] = useState(0)
+
   const [showCreate, setShowCreate] = useState(false)
   const [form, setForm] = useState<CreateTenantPayload>(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
@@ -46,6 +61,14 @@ export function TenantsPage() {
   const [subPlan, setSubPlan] = useState<SubscriptionPlan>('PROFESSIONAL')
   const [subStatus, setSubStatus] = useState<SubscriptionStatus>('ACTIVE')
   const [subFee, setSubFee] = useState('0')
+
+  const [editTarget, setEditTarget] = useState<TenantSummary | null>(null)
+  const [editBrand, setEditBrand] = useState('')
+  const [editColor, setEditColor] = useState('#6D28D9')
+  const [editLogo, setEditLogo] = useState('')
+  const [editEmail, setEditEmail] = useState('')
+
+  const [statusTarget, setStatusTarget] = useState<TenantSummary | null>(null)
 
   async function load() {
     setLoading(true)
@@ -77,7 +100,7 @@ export function TenantsPage() {
         adminPassword: form.adminPassword || undefined,
         adminFullName: form.adminFullName?.trim() || undefined,
       })
-      setNotice(`Tenant "${form.brandName}" created with defaults.`)
+      showToast(`Tenant "${form.brandName}" created`, 'success')
       setShowCreate(false)
       setForm(EMPTY_FORM)
       await load()
@@ -88,15 +111,19 @@ export function TenantsPage() {
     }
   }
 
-  async function handleToggleStatus(t: TenantSummary) {
-    const next: TenantStatus = t.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
-    setError(null)
+  async function confirmToggleStatus() {
+    if (!statusTarget) return
+    const next: TenantStatus = statusTarget.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
+    setSaving(true)
     try {
-      await updateTenantStatus(t.tenantId, next)
-      setNotice(`Tenant ${t.tenantId} marked ${next}.`)
+      await updateTenantStatus(statusTarget.tenantId, next)
+      showToast(`Tenant ${statusTarget.tenantId} marked ${next}`, 'success')
+      setStatusTarget(null)
       await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to update status')
+      showToast(e instanceof Error ? e.message : 'Failed to update status', 'error')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -105,6 +132,14 @@ export function TenantsPage() {
     setSubPlan(t.subscriptionPlan || 'STARTER')
     setSubStatus(t.subscriptionStatus || 'ACTIVE')
     setSubFee(String(t.monthlyFee ?? 0))
+  }
+
+  function openBranding(t: TenantSummary) {
+    setEditTarget(t)
+    setEditBrand(t.brandName)
+    setEditColor(t.primaryColor || '#6D28D9')
+    setEditLogo(t.logoUrl || '')
+    setEditEmail(t.contactEmail || '')
   }
 
   async function handleSaveSubscription(e: FormEvent) {
@@ -118,7 +153,7 @@ export function TenantsPage() {
         status: subStatus,
         monthlyFee: Number(subFee) || 0,
       })
-      setNotice(`Subscription updated for ${subTarget.tenantId}.`)
+      showToast(`Subscription updated for ${subTarget.tenantId}`, 'success')
       setSubTarget(null)
       await load()
     } catch (e) {
@@ -130,6 +165,7 @@ export function TenantsPage() {
 
   const filtered = tenants.filter((t) => {
     if (statusFilter && t.status !== statusFilter) return false
+    if (planFilter && t.subscriptionPlan !== planFilter) return false
     const q = search.trim().toLowerCase()
     if (!q) return true
     return (
@@ -139,6 +175,10 @@ export function TenantsPage() {
       (t.domain || '').toLowerCase().includes(q)
     )
   })
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages - 1)
+  const paginated = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE)
 
   return (
     <div>
@@ -154,51 +194,62 @@ export function TenantsPage() {
       </div>
 
       {error ? <div className="error-box">{error}</div> : null}
-      {notice ? <div className="ok-box">{notice}</div> : null}
 
       <div className="toolbar">
-        <div style={{ position: 'relative', minWidth: 260, flex: '1 1 260px', maxWidth: 380 }}>
-          <Search
-            size={15}
-            style={{
-              position: 'absolute',
-              left: '0.8rem',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--text-secondary)',
-            }}
-          />
+        <div className="search-input-wrap">
+          <Search size={15} className="search-input-icon" />
           <input
             className="input"
-            placeholder="Search tenant ID, brand, domain…"
+            placeholder="Search tenant, brand or domain…"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ width: '100%', paddingLeft: '2.3rem' }}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(0)
+            }}
+            style={{ width: '100%', paddingLeft: '2.25rem' }}
           />
         </div>
         <select
           className="select"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as TenantStatus | '')}
+          onChange={(e) => {
+            setStatusFilter(e.target.value as TenantStatus | '')
+            setPage(0)
+          }}
         >
-          <option value="">All Statuses</option>
-          <option value="ACTIVE">ACTIVE</option>
-          <option value="SUSPENDED">SUSPENDED</option>
-          <option value="TERMINATED">TERMINATED</option>
+          <option value="">All Status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="SUSPENDED">Suspended</option>
+          <option value="TERMINATED">Terminated</option>
         </select>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>
+        <select
+          className="select"
+          value={planFilter}
+          onChange={(e) => {
+            setPlanFilter(e.target.value as SubscriptionPlan | '')
+            setPage(0)
+          }}
+        >
+          <option value="">All Plan</option>
+          <option value="STARTER">Starter</option>
+          <option value="PROFESSIONAL">Professional</option>
+          <option value="ENTERPRISE">Enterprise</option>
+          <option value="CUSTOM">Custom</option>
+        </select>
+        <button type="button" className="btn btn-ghost btn-sm desktop-only" onClick={() => void load()}>
           <RefreshCw size={14} />
           Refresh
         </button>
       </div>
 
       <section className="panel">
-        <div className="table-wrap">
+        <div className="table-wrap desktop-only">
           <table>
             <thead>
               <tr>
+                <th>#</th>
                 <th>Tenant ID</th>
-                <th>Brand</th>
+                <th>Brand / Name</th>
                 <th>Domain</th>
                 <th>Users</th>
                 <th>Subscription</th>
@@ -209,32 +260,31 @@ export function TenantsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} style={{ color: 'var(--text-secondary)' }}>Loading tenants…</td>
+                  <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>Loading tenants…</td>
                 </tr>
-              ) : filtered.length === 0 ? (
+              ) : paginated.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ color: 'var(--text-secondary)' }}>No tenants found.</td>
+                  <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>No tenants found.</td>
                 </tr>
               ) : (
-                filtered.map((t) => (
+                paginated.map((t, idx) => (
                   <tr key={t.tenantId}>
+                    <td style={{ color: 'var(--text-secondary)' }}>{safePage * PAGE_SIZE + idx + 1}</td>
                     <td><code>{t.tenantId}</code></td>
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
                         <span
                           style={{
-                            width: 12,
-                            height: 12,
-                            borderRadius: 4,
+                            width: 10,
+                            height: 10,
+                            borderRadius: 999,
                             background: t.primaryColor || '#6D28D9',
-                            border: '1px solid var(--border)',
                             flexShrink: 0,
                           }}
-                          title={`Primary: ${t.primaryColor || '#6D28D9'}`}
                         />
                         <div>
                           <strong>{t.brandName}</strong>
-                          <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
                             {t.businessName}
                           </div>
                         </div>
@@ -243,32 +293,34 @@ export function TenantsPage() {
                     <td style={{ color: 'var(--text-secondary)' }}>{t.domain || '—'}</td>
                     <td><strong>{t.userCount}</strong></td>
                     <td>
-                      <span className="badge badge-info">{t.subscriptionPlan || 'NONE'}</span>{' '}
-                      <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                        ({t.subscriptionStatus || '—'})
-                      </span>
+                      <span className="badge badge-info">{t.subscriptionPlan || 'NONE'}</span>
                     </td>
                     <td><StatusBadge status={t.status} /></td>
                     <td>
-                      <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => openSubscription(t)}
-                        >
-                          <Settings2 size={13} />
-                          Plan
-                        </button>
-                        {t.tenantId !== 'nextgen-super-admin' ? (
-                          <button
-                            type="button"
-                            className={t.status === 'ACTIVE' ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm'}
-                            onClick={() => void handleToggleStatus(t)}
-                          >
-                            {t.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
-                          </button>
-                        ) : null}
-                      </div>
+                      <ActionMenu
+                        items={[
+                          {
+                            label: 'Edit Branding',
+                            icon: <Palette size={14} />,
+                            onClick: () => openBranding(t),
+                          },
+                          {
+                            label: 'Subscription Plan',
+                            icon: <Settings2 size={14} />,
+                            onClick: () => openSubscription(t),
+                          },
+                          ...(t.tenantId !== 'nextgen-super-admin'
+                            ? [
+                                {
+                                  label: t.status === 'ACTIVE' ? 'Suspend Tenant' : 'Activate Tenant',
+                                  icon: <Power size={14} />,
+                                  danger: t.status === 'ACTIVE',
+                                  onClick: () => setStatusTarget(t),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))
@@ -276,10 +328,80 @@ export function TenantsPage() {
             </tbody>
           </table>
         </div>
+
+        <div className="mobile-only">
+          {loading ? (
+            <SkeletonList count={4} />
+          ) : paginated.length === 0 ? (
+            <div style={{ color: 'var(--text-secondary)', fontSize: '0.86rem' }}>No tenants found.</div>
+          ) : (
+            <div className="admin-mobile-list">
+              {paginated.map((t) => (
+                <div key={t.tenantId} className="mobile-card">
+                  <div className="mobile-card-row">
+                    <div className="mobile-card-left">
+                      <div
+                        className="mobile-card-icon"
+                        style={{ color: t.primaryColor || 'var(--primary)' }}
+                      >
+                        <Building2 size={18} />
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.88rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {t.tenantId} · {t.brandName}
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          {t.domain || 'No domain'}
+                        </div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                          {t.subscriptionPlan || 'NONE'} · {t.userCount} Users
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <StatusBadge status={t.status} />
+                      <ActionMenu
+                        items={[
+                          { label: 'Edit Branding', icon: <Palette size={14} />, onClick: () => openBranding(t) },
+                          { label: 'Subscription Plan', icon: <Settings2 size={14} />, onClick: () => openSubscription(t) },
+                          ...(t.tenantId !== 'nextgen-super-admin'
+                            ? [
+                                {
+                                  label: t.status === 'ACTIVE' ? 'Suspend' : 'Activate',
+                                  icon: <Power size={14} />,
+                                  danger: t.status === 'ACTIVE',
+                                  onClick: () => setStatusTarget(t),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <Pagination
+          page={safePage}
+          totalPages={totalPages}
+          totalElements={filtered.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </section>
 
+      <div className="mobile-sticky-cta">
+        <button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}>
+          <Plus size={16} />
+          Create Tenant
+        </button>
+      </div>
+
       {showCreate ? (
-        <Modal title="Onboard White-Label Tenant" onClose={() => setShowCreate(false)}>
+        <Modal title="Create White-Label Tenant" onClose={() => setShowCreate(false)}>
           <form onSubmit={handleCreate}>
             <div className="form-grid">
               <div className="form-field">
@@ -322,7 +444,7 @@ export function TenantsPage() {
                 />
               </div>
               <div className="form-field">
-                <label>Primary Brand Color</label>
+                <label>Primary Brand Colour</label>
                 <input
                   className="input"
                   type="color"
@@ -341,7 +463,7 @@ export function TenantsPage() {
                 />
               </div>
               <div className="form-field">
-                <label>Contact Phone</label>
+                <label>Phone</label>
                 <input
                   className="input"
                   type="tel"
@@ -416,11 +538,7 @@ export function TenantsPage() {
       ) : null}
 
       {subTarget ? (
-        <Modal
-          title={`Subscription: ${subTarget.brandName}`}
-          onClose={() => setSubTarget(null)}
-          maxWidth={460}
-        >
+        <Modal title={`Subscription: ${subTarget.brandName}`} onClose={() => setSubTarget(null)} maxWidth={440}>
           <form onSubmit={handleSaveSubscription}>
             <div className="form-grid">
               <div className="form-field">
@@ -471,6 +589,96 @@ export function TenantsPage() {
             </div>
           </form>
         </Modal>
+      ) : null}
+
+      {editTarget ? (
+        <Modal title={`Edit Branding: ${editTarget.brandName}`} onClose={() => setEditTarget(null)} maxWidth={460}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              setSaving(true)
+              try {
+                await updateTenantBranding(editTarget.tenantId, {
+                  brandName: editBrand,
+                  primaryColor: editColor,
+                  contactEmail: editEmail || undefined,
+                  logoUrl: editLogo || undefined,
+                })
+                showToast(`Updated branding for ${editTarget.tenantId}`, 'success')
+                setEditTarget(null)
+                await load()
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Update failed')
+              } finally {
+                setSaving(false)
+              }
+            }}
+          >
+            <div className="form-grid">
+              <div className="form-field">
+                <label>Brand Name</label>
+                <input className="input" required value={editBrand} onChange={(e) => setEditBrand(e.target.value)} />
+              </div>
+              <div className="form-field">
+                <label>Primary Colour</label>
+                <input
+                  className="input"
+                  type="color"
+                  style={{ height: 39, padding: '0.2rem 0.35rem' }}
+                  value={editColor}
+                  onChange={(e) => setEditColor(e.target.value)}
+                />
+              </div>
+              <div className="form-field full">
+                <label>Logo URL (optional)</label>
+                <input
+                  className="input"
+                  value={editLogo}
+                  onChange={(e) => setEditLogo(e.target.value)}
+                  placeholder="https://..."
+                />
+              </div>
+              <div className="form-field full">
+                <label>Support Email</label>
+                <input
+                  className="input"
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setEditTarget(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                Save Branding
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {statusTarget ? (
+        <ConfirmModal
+          title={statusTarget.status === 'ACTIVE' ? 'Suspend Tenant?' : 'Activate Tenant?'}
+          message={
+            statusTarget.status === 'ACTIVE'
+              ? 'Suspending this tenant will block logins and transactions for all its users.'
+              : 'Reactivating this tenant will restore portal access for its users.'
+          }
+          rows={[
+            { label: 'Tenant ID', value: statusTarget.tenantId },
+            { label: 'Brand Name', value: statusTarget.brandName },
+            { label: 'Users', value: String(statusTarget.userCount) },
+          ]}
+          confirmLabel={statusTarget.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+          confirmTone={statusTarget.status === 'ACTIVE' ? 'danger' : 'primary'}
+          busy={saving}
+          onConfirm={() => void confirmToggleStatus()}
+          onClose={() => setStatusTarget(null)}
+        />
       ) : null}
     </div>
   )

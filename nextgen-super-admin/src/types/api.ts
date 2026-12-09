@@ -4,6 +4,7 @@ export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'LOCKED' | 'PENDING_APPROVAL'
 export type SubscriptionPlan = 'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE' | 'CUSTOM'
 export type SubscriptionStatus = 'ACTIVE' | 'TRIAL' | 'EXPIRED' | 'CANCELLED' | 'PAST_DUE'
 export type FundRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+export type DisputeStatus = 'OPEN' | 'IN_REVIEW' | 'RESOLVED' | 'REJECTED'
 
 export interface ApiResponse<T> {
   success: boolean

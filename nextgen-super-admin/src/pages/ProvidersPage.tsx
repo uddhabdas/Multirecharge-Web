@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { KeyRound, PlugZap, Plus, ShieldCheck } from 'lucide-react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { KeyRound, PlugZap, Plus, Search, ShieldCheck } from 'lucide-react'
 import {
   listAdapters,
   listProviders,
@@ -9,7 +9,12 @@ import {
   updateServiceConfig,
   upsertProvider,
 } from '../api/admin'
-import { Modal, StatusBadge } from '../components'
+import {
+  Modal,
+  SkeletonList,
+  StatusBadge,
+  useToast,
+} from '../components'
 import type {
   AdapterInfo,
   ProviderConfigItem,
@@ -17,15 +22,20 @@ import type {
   TenantSummary,
 } from '../types/api'
 
+const SERVICE_FILTERS = ['ALL', 'RECHARGE', 'BBPS', 'DMT', 'AEPS'] as const
+
 export function ProvidersPage() {
+  const { showToast } = useToast()
   const [tenants, setTenants] = useState<TenantSummary[]>([])
-  const [selectedTenant, setSelectedTenant] = useState('demo-tenant')
+  const [selectedTenant, setSelectedTenant] = useState('')
   const [adapters, setAdapters] = useState<AdapterInfo[]>([])
   const [providers, setProviders] = useState<ProviderConfigItem[]>([])
   const [services, setServices] = useState<ServiceConfigItem[]>([])
+
+  const [search, setSearch] = useState('')
+  const [typeFilter, setTypeFilter] = useState<string>('ALL')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
 
   const [showModal, setShowModal] = useState(false)
   const [providerCode, setProviderCode] = useState('HTTP_WEBHOOK')
@@ -37,18 +47,35 @@ export function ProvidersPage() {
   const [apiKey, setApiKey] = useState('')
   const [saving, setSaving] = useState(false)
 
-  async function load(tenantId = selectedTenant) {
+  useEffect(() => {
+    let alive = true
+    Promise.all([listTenants(), listAdapters()])
+      .then(([tList, adList]) => {
+        if (!alive) return
+        setTenants(tList)
+        setAdapters(adList)
+        if (adList.length > 0) setProviderCode(adList[0].providerCode)
+        const defaultTenant =
+          tList.find((t) => t.tenantId !== 'nextgen-super-admin')?.tenantId ||
+          tList[0]?.tenantId ||
+          'demo-tenant'
+        setSelectedTenant(defaultTenant)
+      })
+      .catch((e: Error) => alive && setError(e.message))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const loadTenantConfig = useCallback(async (tenantId: string) => {
+    if (!tenantId) return
     setLoading(true)
     setError(null)
     try {
-      const [tList, adList, provList, svcList] = await Promise.all([
-        listTenants(),
-        listAdapters(),
+      const [provList, svcList] = await Promise.all([
         listProviders(tenantId),
         listServiceConfigs(tenantId),
       ])
-      setTenants(tList)
-      setAdapters(adList)
       setProviders(provList)
       setServices(svcList)
     } catch (e) {
@@ -56,11 +83,11 @@ export function ProvidersPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
-    void load(selectedTenant)
-  }, [selectedTenant])
+    if (selectedTenant) void loadTenantConfig(selectedTenant)
+  }, [selectedTenant, loadTenantConfig])
 
   async function handleSaveProvider(e: FormEvent) {
     e.preventDefault()
@@ -82,13 +109,13 @@ export function ProvidersPage() {
           timeoutMs: 10000,
         },
       })
-      setNotice(`Provider "${displayName}" configured for ${selectedTenant}.`)
+      showToast(`Provider "${displayName}" configured`, 'success')
       setShowModal(false)
       setDisplayName('')
       setEndpointUrl('')
       setStatusUrl('')
       setApiKey('')
-      await load(selectedTenant)
+      await loadTenantConfig(selectedTenant)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to save provider')
     } finally {
@@ -99,9 +126,10 @@ export function ProvidersPage() {
   async function handleToggleProvider(p: ProviderConfigItem) {
     try {
       await toggleProvider(p.id, p.tenantId, !p.enabled)
-      await load(selectedTenant)
+      showToast(`${p.displayName} ${!p.enabled ? 'enabled' : 'disabled'}`, 'success')
+      await loadTenantConfig(selectedTenant)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Toggle failed')
+      showToast(e instanceof Error ? e.message : 'Toggle failed', 'error')
     }
   }
 
@@ -111,19 +139,30 @@ export function ProvidersPage() {
         tenantId: s.tenantId,
         tenantEnabled: !s.tenantEnabled,
       })
-      setNotice(`${s.serviceModule} ${!s.tenantEnabled ? 'enabled' : 'disabled'} for ${s.tenantId}.`)
-      await load(selectedTenant)
+      showToast(`${s.serviceModule} ${!s.tenantEnabled ? 'enabled' : 'disabled'}`, 'success')
+      await loadTenantConfig(selectedTenant)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to update service')
+      showToast(e instanceof Error ? e.message : 'Failed to update service', 'error')
     }
   }
+
+  const filteredProviders = providers.filter((p) => {
+    if (typeFilter !== 'ALL' && p.providerType.toUpperCase() !== typeFilter) return false
+    const q = search.trim().toLowerCase()
+    if (!q) return true
+    return (
+      p.displayName.toLowerCase().includes(q) ||
+      p.providerCode.toLowerCase().includes(q) ||
+      p.providerType.toLowerCase().includes(q)
+    )
+  })
 
   return (
     <div>
       <div className="page-header">
         <div>
           <h1>Providers &amp; Services</h1>
-          <p>Manage recharge/BBPS/DMT upstream adapters, API keys, and service toggles per tenant.</p>
+          <p>Manage recharge, DTH, BBPS, DMT &amp; AEPS upstream adapters and service modules.</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setShowModal(true)}>
           <Plus size={16} />
@@ -132,7 +171,6 @@ export function ProvidersPage() {
       </div>
 
       {error ? <div className="error-box">{error}</div> : null}
-      {notice ? <div className="ok-box">{notice}</div> : null}
 
       <div className="toolbar">
         <select
@@ -146,27 +184,56 @@ export function ProvidersPage() {
             </option>
           ))}
         </select>
-        {adapters.map((a) => (
-          <span key={a.providerCode} className="badge badge-info">
-            <PlugZap size={12} />
-            Adapter: {a.providerCode}
-          </span>
+
+        <div className="search-input-wrap">
+          <Search size={15} className="search-input-icon" />
+          <input
+            className="input"
+            placeholder="Search provider…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ width: '100%', paddingLeft: '2.25rem' }}
+          />
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-primary btn-sm mobile-only"
+          onClick={() => setShowModal(true)}
+          style={{ marginLeft: 'auto' }}
+        >
+          <Plus size={14} /> Add Provider
+        </button>
+      </div>
+
+      <div className="chip-row" style={{ marginBottom: '1rem' }}>
+        {SERVICE_FILTERS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            className={`chip ${typeFilter === f ? 'active' : ''}`}
+            onClick={() => setTypeFilter(f)}
+          >
+            {f === 'ALL' ? 'All' : f}
+          </button>
         ))}
       </div>
 
-      <section className="panel" style={{ marginBottom: '1.25rem' }}>
+      <section className="panel" style={{ marginBottom: '1.15rem' }}>
         <div className="panel-header">
           <h2>Configured Providers</h2>
-          <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-            {providers.length} configured
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            {filteredProviders.length} configured
           </span>
         </div>
-        <div className="table-wrap">
+
+        <div className="table-wrap desktop-only">
           <table>
             <thead>
               <tr>
-                <th>Display Name</th>
-                <th>Adapter Code</th>
+                <th>#</th>
+                <th>Provider</th>
+                <th>Adapter</th>
                 <th>Type</th>
                 <th>Priority</th>
                 <th>Credentials</th>
@@ -177,20 +244,21 @@ export function ProvidersPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} style={{ color: 'var(--text-secondary)' }}>Loading…</td>
+                  <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>Loading…</td>
                 </tr>
-              ) : providers.length === 0 ? (
+              ) : filteredProviders.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ color: 'var(--text-secondary)' }}>
+                  <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>
                     No providers configured for this tenant.
                   </td>
                 </tr>
               ) : (
-                providers.map((p) => (
+                filteredProviders.map((p, idx) => (
                   <tr key={p.id}>
+                    <td style={{ color: 'var(--text-secondary)' }}>{idx + 1}</td>
                     <td>
                       <strong>{p.displayName}</strong>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{p.id}</div>
+                      <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>{p.id}</div>
                     </td>
                     <td><code>{p.providerCode}</code></td>
                     <td><span className="badge badge-info">{p.providerType}</span></td>
@@ -198,7 +266,7 @@ export function ProvidersPage() {
                     <td>
                       {p.hasCredentials ? (
                         <span className="badge badge-ok">
-                          <KeyRound size={12} /> Encrypted
+                          <KeyRound size={12} /> Configured
                         </span>
                       ) : (
                         <span className="badge badge-warn">None</span>
@@ -208,10 +276,13 @@ export function ProvidersPage() {
                     <td>
                       <button
                         type="button"
-                        className={p.enabled ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm'}
+                        role="switch"
+                        aria-checked={p.enabled}
+                        className={`switch ${p.enabled ? 'on' : ''}`}
                         onClick={() => void handleToggleProvider(p)}
+                        title={p.enabled ? 'Disable provider' : 'Enable provider'}
                       >
-                        {p.enabled ? 'Disable' : 'Enable'}
+                        <span className="switch-thumb" />
                       </button>
                     </td>
                   </tr>
@@ -219,6 +290,51 @@ export function ProvidersPage() {
               )}
             </tbody>
           </table>
+        </div>
+
+        <div className="mobile-only">
+          {loading ? (
+            <SkeletonList count={3} />
+          ) : filteredProviders.length === 0 ? (
+            <div style={{ color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
+              No providers configured for this tenant.
+            </div>
+          ) : (
+            <div className="admin-mobile-list">
+              {filteredProviders.map((p) => (
+                <div key={p.id} className="mobile-card">
+                  <div className="mobile-card-row">
+                    <div className="mobile-card-left">
+                      <div className="mobile-card-icon">
+                        <PlugZap size={17} />
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ fontSize: '0.88rem' }}>{p.displayName}</strong>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                          {p.providerCode} · {p.providerType} · P{p.priority}
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                          {p.hasCredentials ? 'Credentials configured' : 'No credentials'}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <StatusBadge status={p.enabled ? 'ENABLED' : 'DISABLED'} />
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={p.enabled}
+                        className={`switch ${p.enabled ? 'on' : ''}`}
+                        onClick={() => void handleToggleProvider(p)}
+                      >
+                        <span className="switch-thumb" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -229,7 +345,8 @@ export function ProvidersPage() {
             <ShieldCheck size={13} /> Tenant Service Matrix
           </span>
         </div>
-        <div className="table-wrap">
+
+        <div className="table-wrap desktop-only">
           <table>
             <thead>
               <tr>
@@ -256,15 +373,17 @@ export function ProvidersPage() {
                         {s.platformEnabled ? 'Yes' : 'No'}
                       </span>
                     </td>
-                    <td><StatusBadge status={s.tenantEnabled ? 'ACTIVE' : 'DISABLED'} /></td>
+                    <td><StatusBadge status={s.tenantEnabled ? 'ENABLED' : 'DISABLED'} /></td>
                     <td style={{ color: 'var(--text-secondary)' }}>{s.defaultProviderId || 'Auto'}</td>
                     <td>
                       <button
                         type="button"
-                        className={s.tenantEnabled ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm'}
+                        role="switch"
+                        aria-checked={s.tenantEnabled}
+                        className={`switch ${s.tenantEnabled ? 'on' : ''}`}
                         onClick={() => void handleToggleService(s)}
                       >
-                        {s.tenantEnabled ? 'Disable' : 'Enable'}
+                        <span className="switch-thumb" />
                       </button>
                     </td>
                   </tr>
@@ -272,6 +391,36 @@ export function ProvidersPage() {
               )}
             </tbody>
           </table>
+        </div>
+
+        <div className="mobile-only">
+          {services.length === 0 ? (
+            <div style={{ color: 'var(--text-secondary)', fontSize: '0.86rem' }}>No service modules found.</div>
+          ) : (
+            <div className="admin-mobile-list">
+              {services.map((s) => (
+                <div key={s.serviceModule} className="mobile-card">
+                  <div className="mobile-card-row">
+                    <div>
+                      <strong style={{ fontSize: '0.86rem' }}>{s.serviceModule}</strong>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                        Platform: {s.platformEnabled ? 'Yes' : 'No'} · {s.defaultProviderId || 'Auto'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={s.tenantEnabled}
+                      className={`switch ${s.tenantEnabled ? 'on' : ''}`}
+                      onClick={() => void handleToggleService(s)}
+                    >
+                      <span className="switch-thumb" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -331,7 +480,7 @@ export function ProvidersPage() {
                 />
               </div>
               <div className="form-field full">
-                <label>Upstream Initiate Endpoint URL (for HTTP_WEBHOOK)</label>
+                <label>Initiate Endpoint URL</label>
                 <input
                   className="input"
                   placeholder="https://upstream.example.com/api/recharge"
@@ -340,7 +489,7 @@ export function ProvidersPage() {
                 />
               </div>
               <div className="form-field full">
-                <label>Status Check URL (optional)</label>
+                <label>Status Endpoint URL (optional)</label>
                 <input
                   className="input"
                   placeholder="https://upstream.example.com/api/status"
@@ -349,10 +498,11 @@ export function ProvidersPage() {
                 />
               </div>
               <div className="form-field full">
-                <label>API Key (stored AES-GCM encrypted)</label>
+                <label>API Credentials (stored AES-GCM encrypted)</label>
                 <input
                   className="input"
                   type="password"
+                  placeholder="Enter API key / secret"
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
                 />
