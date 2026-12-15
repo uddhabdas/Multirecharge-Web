@@ -1,6 +1,7 @@
 import type { ApiResponse } from '../types/api'
+import { resolveApiBaseUrl } from '../native/platform'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
+const API_BASE = resolveApiBaseUrl()
 const TENANT_ID =
   import.meta.env.VITE_SUPER_ADMIN_TENANT_ID || 'nextgen-super-admin'
 

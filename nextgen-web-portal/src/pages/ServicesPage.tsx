@@ -1,4 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import {
+  ArrowRight,
+  Printer,
+  Send,
+  Share2,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Tv,
+  Zap,
+} from 'lucide-react'
 import {
   detectOperator,
   fetchBill,
@@ -9,6 +21,8 @@ import {
   sendOtp,
 } from '../api/portal'
 import { ApiError } from '../api/client'
+import { useBranding } from '../auth/BrandingContext'
+import { inr, Modal, NextGenLogo, StatusBadge } from '../components'
 import type {
   BillFetchResult,
   CommissionPreview,
@@ -18,8 +32,15 @@ import type {
 
 type ServiceTab = 'MOBILE' | 'DTH' | 'BBPS' | 'DMT'
 
-const MOBILE_OPERATORS = ['JIO', 'AIRTEL', 'VI', 'BSNL']
+const MOBILE_OPERATORS = [
+  { id: 'JIO', label: 'Jio', color: '#1D4ED8' },
+  { id: 'AIRTEL', label: 'Airtel', color: '#DC2626' },
+  { id: 'VI', label: 'Vi', color: '#D97706' },
+  { id: 'BSNL', label: 'BSNL', color: '#059669' },
+]
+
 const DTH_OPERATORS = ['TATA_PLAY', 'AIRTEL_DTH', 'DISH_TV', 'D2H', 'SUN_DIRECT']
+
 const BBPS_TYPES = [
   { label: 'Electricity Bill', value: 'BBPS_ELECTRICITY' },
   { label: 'Water Bill', value: 'BBPS_WATER' },
@@ -27,13 +48,19 @@ const BBPS_TYPES = [
   { label: 'Broadband / Internet', value: 'BBPS_INTERNET' },
 ]
 
-function inr(v?: number) {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(v ?? 0)
-}
+const QUICK_AMOUNTS = ['199', '299', '349', '499', '666', '859']
 
 export function ServicesPage() {
-  const [tab, setTab] = useState<ServiceTab>('MOBILE')
-  const [operatorId, setOperatorId] = useState('JIO')
+  const [searchParams] = useSearchParams()
+  const { branding } = useBranding()
+
+  const initialTab = (searchParams.get('tab') as ServiceTab) || 'MOBILE'
+  const [tab, setTab] = useState<ServiceTab>(
+    ['MOBILE', 'DTH', 'BBPS', 'DMT'].includes(initialTab) ? initialTab : 'MOBILE'
+  )
+  const [operatorId, setOperatorId] = useState(
+    initialTab === 'DTH' ? 'TATA_PLAY' : initialTab === 'BBPS' ? 'BESCOM' : initialTab === 'DMT' ? 'IMPS' : 'JIO'
+  )
   const [bbpsType, setBbpsType] = useState('BBPS_ELECTRICITY')
   const [accountNumber, setAccountNumber] = useState('')
   const [accountName, setAccountName] = useState('')
@@ -63,6 +90,27 @@ export function ServicesPage() {
       .then((s) => setHasTpin(s.hasTpin))
       .catch(() => setHasTpin(false))
   }, [])
+
+  function currentTxnType() {
+    if (tab === 'MOBILE') return 'RECHARGE_MOBILE'
+    if (tab === 'DTH') return 'RECHARGE_DTH'
+    if (tab === 'BBPS') return bbpsType
+    return 'DMT_DOMESTIC'
+  }
+
+  useEffect(() => {
+    const num = Number(amount)
+    if (!num || num <= 0) {
+      setPreview(null)
+      return
+    }
+    const timer = setTimeout(() => {
+      previewCommission(currentTxnType(), num)
+        .then(setPreview)
+        .catch(() => undefined)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [amount, tab, bbpsType])
 
   function switchTab(next: ServiceTab) {
     setTab(next)
@@ -149,13 +197,6 @@ export function ServicesPage() {
     }
   }
 
-  function currentTxnType() {
-    if (tab === 'MOBILE') return 'RECHARGE_MOBILE'
-    if (tab === 'DTH') return 'RECHARGE_DTH'
-    if (tab === 'BBPS') return bbpsType
-    return 'DMT_DOMESTIC'
-  }
-
   async function handlePreview() {
     const num = Number(amount)
     if (!num || num <= 0) {
@@ -210,143 +251,109 @@ export function ServicesPage() {
     }
   }
 
+  async function handleShareReceipt(tx: TransactionItem) {
+    const text = `${branding.brandName} Receipt\nTxn ID: ${tx.transactionIdDisplay}\nService: ${tx.transactionType}\nAccount: ${tx.accountNumber || '—'}\nAmount: ${inr(tx.requestAmount)}\nStatus: ${tx.status}`
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${branding.brandName} Receipt`, text })
+      } catch {
+        // user cancelled share
+      }
+    } else if (navigator.clipboard) {
+      await navigator.clipboard.writeText(text)
+    }
+  }
+
   return (
     <div>
       <div className="page-header">
         <div>
           <h1>Recharge &amp; Bill Pay</h1>
-          <p>Instant commission preview with single-wallet hold-to-net-debit protection.</p>
+          <p>All-in-one Mobile, DTH, BBPS, and Domestic Money Transfer with instant commission preview.</p>
         </div>
       </div>
 
-      <div className="tabs">
-        <button type="button" className={`tab-btn ${tab === 'MOBILE' ? 'active' : ''}`} onClick={() => switchTab('MOBILE')}>
-          Mobile Recharge
+      <div className="tabs" style={{ marginBottom: '1.15rem' }}>
+        <button
+          type="button"
+          className={`tab ${tab === 'MOBILE' ? 'active' : ''}`}
+          onClick={() => switchTab('MOBILE')}
+        >
+          <Smartphone size={15} />
+          Mobile
         </button>
-        <button type="button" className={`tab-btn ${tab === 'DTH' ? 'active' : ''}`} onClick={() => switchTab('DTH')}>
-          DTH Recharge
+        <button
+          type="button"
+          className={`tab ${tab === 'DTH' ? 'active' : ''}`}
+          onClick={() => switchTab('DTH')}
+        >
+          <Tv size={15} />
+          DTH
         </button>
-        <button type="button" className={`tab-btn ${tab === 'BBPS' ? 'active' : ''}`} onClick={() => switchTab('BBPS')}>
-          BBPS Bill Pay
+        <button
+          type="button"
+          className={`tab ${tab === 'BBPS' ? 'active' : ''}`}
+          onClick={() => switchTab('BBPS')}
+        >
+          <Zap size={15} />
+          BBPS
         </button>
-        <button type="button" className={`tab-btn ${tab === 'DMT' ? 'active' : ''}`} onClick={() => switchTab('DMT')}>
-          Money Transfer (DMT)
+        <button
+          type="button"
+          className={`tab ${tab === 'DMT' ? 'active' : ''}`}
+          onClick={() => switchTab('DMT')}
+        >
+          <Send size={15} />
+          DMT
         </button>
       </div>
 
       {error ? <div className="error-box">{error}</div> : null}
 
-      <div className="grid-2">
+      <div className="grid-services">
         <form className="panel" onSubmit={handleSubmit}>
-          <h2>
-            {tab === 'MOBILE'
-              ? 'Prepaid Mobile Recharge'
-              : tab === 'DTH'
-                ? 'DTH Recharge'
-                : tab === 'BBPS'
-                  ? 'Utility Bill Payment (BBPS)'
-                  : 'Domestic Money Transfer'}
-          </h2>
+          <div className="panel-header">
+            <h2>
+              {tab === 'MOBILE'
+                ? 'Prepaid Mobile Recharge'
+                : tab === 'DTH'
+                  ? 'DTH Recharge'
+                  : tab === 'BBPS'
+                    ? 'Utility Bill Payment (BBPS)'
+                    : 'Domestic Money Transfer'}
+            </h2>
+          </div>
 
-          {tab === 'MOBILE' ? (
-            <div className="chip-grid">
-              {MOBILE_OPERATORS.map((op) => (
-                <button
-                  key={op}
-                  type="button"
-                  className={`chip ${operatorId === op ? 'active' : ''}`}
-                  onClick={() => setOperatorId(op)}
-                >
-                  {op}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          {tab === 'DTH' ? (
-            <div className="chip-grid">
-              {DTH_OPERATORS.map((op) => (
-                <button
-                  key={op}
-                  type="button"
-                  className={`chip ${operatorId === op ? 'active' : ''}`}
-                  onClick={() => setOperatorId(op)}
-                >
-                  {op.replace('_', ' ')}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          {tab === 'BBPS' ? (
-            <div className="form-grid">
-              <div className="field">
-                <label>Category</label>
-                <select value={bbpsType} onChange={(e) => setBbpsType(e.target.value)}>
-                  {BBPS_TYPES.map((b) => (
-                    <option key={b.value} value={b.value}>{b.label}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label>Biller / Board Name</label>
-                <input
-                  required
-                  value={operatorId}
-                  onChange={(e) => setOperatorId(e.target.value)}
-                  placeholder="e.g. JVVNL / BESCOM"
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {tab === 'DMT' ? (
-            <div className="form-grid">
-              <div className="field">
-                <label>Beneficiary Name</label>
-                <input
-                  required
-                  value={accountName}
-                  onChange={(e) => setAccountName(e.target.value)}
-                  placeholder="Account holder name"
-                />
-              </div>
-              <div className="field">
-                <label>IFSC Code</label>
-                <input
-                  required
-                  value={ifsc}
-                  onChange={(e) => setIfsc(e.target.value)}
-                  placeholder="SBIN0001234"
-                />
-              </div>
-            </div>
-          ) : null}
-
-          <div className="field">
+          <div className="form-field" style={{ marginBottom: '1rem' }}>
             <label>
               {tab === 'MOBILE'
                 ? `Mobile Number${detectedCircle ? ` · ${detectedCircle}` : ''}`
                 : tab === 'DTH'
                   ? 'Subscriber / VC Number'
                   : tab === 'BBPS'
-                    ? 'Consumer / K Number'
+                    ? 'Consumer / Account Number'
                     : 'Bank Account Number'}
             </label>
             <div style={{ display: 'flex', gap: 8 }}>
               <input
+                className="input"
                 required
-                minLength={6}
+                type={tab === 'MOBILE' ? 'tel' : 'text'}
+                inputMode={tab === 'MOBILE' ? 'numeric' : undefined}
+                minLength={tab === 'MOBILE' ? 10 : 6}
+                maxLength={tab === 'MOBILE' ? 10 : undefined}
+                pattern={tab === 'MOBILE' ? '[0-9]{10}' : undefined}
+                placeholder={tab === 'MOBILE' ? '10-digit mobile number' : 'Enter account / subscriber ID'}
                 value={accountNumber}
                 onChange={(e) => {
-                  const val = e.target.value
-                  setAccountNumber(val)
+                  const raw = e.target.value
+                  const cleaned = tab === 'MOBILE' ? raw.replace(/\D/g, '').slice(0, 10) : raw
+                  setAccountNumber(cleaned)
                   setBillInfo(null)
-                  if (tab === 'MOBILE' && val.replace(/\D/g, '').length === 10) {
-                    void handleDetectOperator(val)
+                  if (tab === 'MOBILE' && cleaned.length === 10) {
+                    void handleDetectOperator(cleaned)
                   }
                 }}
-                placeholder={tab === 'MOBILE' ? '10-digit mobile' : 'Enter account number'}
               />
               {tab === 'MOBILE' ? (
                 <button
@@ -371,76 +378,174 @@ export function ServicesPage() {
           </div>
 
           {billInfo ? (
-            <div className="preview-card" style={{ marginBottom: '0.9rem' }}>
-              <div className="kv-row"><span>Customer</span><strong>{billInfo.customerName || '—'}</strong></div>
-              <div className="kv-row"><span>Bill #</span><strong>{billInfo.billNumber || '—'}</strong></div>
-              <div className="kv-row"><span>Due Date</span><strong>{billInfo.dueDate || '—'}</strong></div>
-              <div className="kv-row"><span>Bill Amount</span><strong>{inr(billInfo.billAmount)}</strong></div>
+            <div className="panel" style={{ background: 'var(--surface-secondary)', padding: '0.85rem', marginBottom: '0.9rem' }}>
+              <div className="receipt-rows" style={{ borderTop: 'none', paddingTop: 0 }}>
+                <div className="receipt-row"><span>Customer</span><strong>{billInfo.customerName || '—'}</strong></div>
+                <div className="receipt-row"><span>Bill #</span><strong>{billInfo.billNumber || '—'}</strong></div>
+                <div className="receipt-row"><span>Due Date</span><strong>{billInfo.dueDate || '—'}</strong></div>
+                <div className="receipt-row"><span>Bill Amount</span><strong>{inr(billInfo.billAmount)}</strong></div>
+              </div>
+            </div>
+          ) : null}
+
+          {tab === 'MOBILE' ? (
+            <div style={{ marginBottom: '1rem' }}>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.45rem' }}>
+                Select Operator
+              </label>
+              <div className="operator-grid">
+                {MOBILE_OPERATORS.map((op) => (
+                  <button
+                    key={op.id}
+                    type="button"
+                    className={`operator-card ${operatorId === op.id ? 'active' : ''}`}
+                    onClick={() => setOperatorId(op.id)}
+                  >
+                    <span className="operator-badge" style={{ background: op.color }}>
+                      {op.label}
+                    </span>
+                    <span>{op.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {tab === 'DTH' ? (
+            <div style={{ marginBottom: '1rem' }}>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.45rem' }}>
+                Select DTH Operator
+              </label>
+              <div className="amount-chips">
+                {DTH_OPERATORS.map((op) => (
+                  <button
+                    key={op}
+                    type="button"
+                    className={`amount-chip ${operatorId === op ? 'active' : ''}`}
+                    onClick={() => setOperatorId(op)}
+                  >
+                    {op.replace(/_/g, ' ')}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {tab === 'BBPS' ? (
+            <div className="form-grid" style={{ marginBottom: '1rem' }}>
+              <div className="form-field">
+                <label>Category</label>
+                <select
+                  className="select"
+                  value={bbpsType}
+                  onChange={(e) => setBbpsType(e.target.value)}
+                >
+                  {BBPS_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-field">
+                <label>Biller / Board Name</label>
+                <input
+                  className="input"
+                  required
+                  value={operatorId}
+                  onChange={(e) => setOperatorId(e.target.value)}
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {tab === 'DMT' ? (
+            <div className="form-grid" style={{ marginBottom: '1rem' }}>
+              <div className="form-field">
+                <label>Beneficiary Name</label>
+                <input
+                  className="input"
+                  required
+                  value={accountName}
+                  onChange={(e) => setAccountName(e.target.value)}
+                />
+              </div>
+              <div className="form-field">
+                <label>IFSC Code</label>
+                <input
+                  className="input"
+                  required
+                  placeholder="SBIN0001234"
+                  value={ifsc}
+                  onChange={(e) => setIfsc(e.target.value)}
+                />
+              </div>
             </div>
           ) : null}
 
           {tab !== 'MOBILE' ? (
-            <div className="field">
+            <div className="form-field" style={{ marginBottom: '1rem' }}>
               <label>Customer Mobile (for SMS receipt)</label>
               <input
-                value={customerMobile}
-                onChange={(e) => setCustomerMobile(e.target.value)}
+                className="input"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="[0-9]{10}"
                 placeholder="Optional 10-digit mobile"
+                value={customerMobile}
+                onChange={(e) => setCustomerMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
               />
             </div>
           ) : null}
 
-          <div className="field">
+          <div className="form-field" style={{ marginBottom: '0.85rem' }}>
             <label>Amount (₹)</label>
             <input
-              required
+              className="input"
               type="number"
               min={1}
               step="0.01"
-              value={amount}
-              onChange={(e) => {
-                setAmount(e.target.value)
-                setPreview(null)
-              }}
+              required
               placeholder="Enter amount"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
             />
           </div>
 
-          {tab === 'MOBILE' ? (
-            <div className="chip-grid">
-              {[199, 239, 299, 479, 666, 859].map((amt) => (
-                <button
-                  key={amt}
-                  type="button"
-                  className="chip"
-                  onClick={() => {
-                    setAmount(String(amt))
-                    setPreview(null)
-                  }}
-                >
-                  ₹{amt}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
           {tab === 'MOBILE' || tab === 'DTH' ? (
-            <div className="actions-row" style={{ marginBottom: '0.75rem' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.9rem' }}>
+              {tab === 'MOBILE' ? (
+                <div className="amount-chips" style={{ flex: 1 }}>
+                  {QUICK_AMOUNTS.map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      className={`amount-chip ${amount === amt ? 'active' : ''}`}
+                      onClick={() => setAmount(amt)}
+                    >
+                      ₹{amt}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
                 disabled={loadingPlans}
                 onClick={() => void handleBrowsePlans()}
               >
+                <Sparkles size={14} style={{ color: 'var(--accent-gold)' }} />
                 {loadingPlans ? 'Loading Plans…' : `Browse ${operatorId} Plans`}
               </button>
             </div>
           ) : null}
 
           {hasTpin ? (
-            <div className="field">
+            <div className="form-field" style={{ marginBottom: '0.85rem' }}>
               <label>Transaction PIN (T-PIN)</label>
               <input
+                className="input"
                 required
                 type="password"
                 inputMode="numeric"
@@ -454,15 +559,16 @@ export function ServicesPage() {
           ) : null}
 
           {otpRequired ? (
-            <div className="preview-card" style={{ marginBottom: '0.9rem' }}>
+            <div className="panel" style={{ background: 'var(--surface-secondary)', padding: '0.85rem', marginBottom: '0.9rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <strong>OTP Verification Required</strong>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendOtp()}>
                   Send OTP
                 </button>
               </div>
-              {otpHint ? <div className="muted" style={{ fontSize: '0.82rem', marginBottom: 8 }}>{otpHint}</div> : null}
+              {otpHint ? <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 8 }}>{otpHint}</div> : null}
               <input
+                className="input"
                 required
                 inputMode="numeric"
                 maxLength={6}
@@ -473,108 +579,180 @@ export function ServicesPage() {
             </div>
           ) : null}
 
-          <div className="actions-row">
+          <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-ghost" onClick={() => void handlePreview()}>
               Preview Commission
             </button>
-            <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Processing…' : 'Submit Transaction'}
+            <button type="submit" className="btn btn-gold" disabled={loading} style={{ flex: 1 }}>
+              {loading ? 'Processing…' : 'Proceed to Recharge'}
+              <ArrowRight size={16} />
             </button>
           </div>
         </form>
 
-        <div className="stack">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {plans.length > 0 ? (
             <section className="panel">
-              <h2>{operatorId} Plans</h2>
-              <div className="stack" style={{ maxHeight: 280, overflowY: 'auto' }}>
+              <div className="panel-header">
+                <h2>{operatorId} Plans</h2>
+                <span className="badge badge-info">{plans.length} plans</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', maxHeight: 280, overflowY: 'auto' }}>
                 {plans.map((p) => (
                   <button
                     key={p.planId}
                     type="button"
-                    className="btn btn-ghost"
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      textAlign: 'left',
-                      padding: '0.6rem 0.75rem',
-                    }}
+                    className={`plan-card ${amount === String(p.amount) ? 'active' : ''}`}
+                    style={{ textAlign: 'left', width: '100%' }}
                     onClick={() => {
                       setAmount(String(p.amount))
                       setPreview(null)
                     }}
                   >
-                    <div>
-                      <strong>₹{p.amount}</strong> · <span>{p.validity}</span> ·{' '}
-                      <span className="muted">{p.dataBenefit}</span>
-                      <div className="muted" style={{ fontSize: '0.78rem' }}>{p.description}</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1rem' }}>
+                        ₹{p.amount} · {p.validity}
+                      </strong>
+                      <span className="badge badge-info">{p.category}</span>
                     </div>
-                    <span className="badge badge-info">{p.category}</span>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                      {p.dataBenefit} · {p.description}
+                    </span>
                   </button>
                 ))}
               </div>
             </section>
           ) : null}
-
           <section className="panel">
-            <h2>Commission &amp; Net Deduction</h2>
-            {preview ? (
-              <div className="preview-card">
-                <div className="kv-row"><span>Request Amount</span><strong>{inr(preview.requestAmount)}</strong></div>
-                <div className="kv-row"><span>Commission ({preview.commissionRate}%)</span><strong>+{inr(preview.commissionAmount)}</strong></div>
-                <div className="kv-row"><span>Net Wallet Debit</span><strong>{inr(preview.deductedAmount)}</strong></div>
-                <div className="muted" style={{ fontSize: '0.82rem', marginTop: 8 }}>{preview.description}</div>
+            <div className="panel-header">
+              <h2>Recharge Preview</h2>
+              <span className="badge badge-info">{operatorId}</span>
+            </div>
+            <div className="receipt-rows">
+              <div className="receipt-row">
+                <span>Service</span>
+                <strong>{currentTxnType()}</strong>
               </div>
-            ) : (
-              <p className="muted">
-                Enter an amount and click <strong>Preview Commission</strong> to verify exact net deduction before submitting.
+              <div className="receipt-row">
+                <span>Account / Mobile</span>
+                <strong>{accountNumber || '—'}</strong>
+              </div>
+              <div className="receipt-row">
+                <span>Request Amount</span>
+                <strong>{preview ? inr(preview.requestAmount) : amount ? inr(Number(amount)) : '—'}</strong>
+              </div>
+              <div className="receipt-row">
+                <span>Commission ({preview ? `${preview.commissionRate}%` : '—'})</span>
+                <strong style={{ color: 'var(--success)' }}>
+                  {preview ? `+ ${inr(preview.commissionAmount)}` : '—'}
+                </strong>
+              </div>
+              <div className="receipt-row">
+                <span>Net Wallet Debit</span>
+                <strong style={{ fontSize: '1.05rem', color: 'var(--primary)' }}>
+                  {preview ? inr(preview.deductedAmount) : '—'}
+                </strong>
+              </div>
+            </div>
+            {preview?.description ? (
+              <p style={{ margin: '0.75rem 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                {preview.description}
               </p>
-            )}
+            ) : null}
           </section>
 
-          <section className="panel">
-            <h2>Accounting Safety</h2>
-            <p className="muted" style={{ margin: 0 }}>
-              On submission, gross amount is held first. On <strong>SUCCESS</strong>, only net amount
-              (Request − Commission) is debited. On <strong>FAILED</strong>, the full hold is released automatically.
-            </p>
+          <section className="panel" style={{ background: 'var(--surface-secondary)' }}>
+            <div style={{ display: 'flex', gap: '0.7rem', alignItems: 'flex-start' }}>
+              <div className="stat-icon purple">
+                <ShieldCheck size={18} />
+              </div>
+              <div>
+                <strong style={{ fontSize: '0.9rem', display: 'block', marginBottom: '0.25rem' }}>
+                  Accounting Safety
+                </strong>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  Funds are placed on a temporary hold for the gross amount, settled for the net debit on{' '}
+                  <strong>SUCCESS</strong>, and automatically released if the upstream provider returns{' '}
+                  <strong>FAILED</strong>.
+                </p>
+              </div>
+            </div>
           </section>
         </div>
       </div>
 
       {receipt ? (
-        <div className="modal-backdrop">
-          <div className="modal-card">
-            <div className="modal-header">
-              <h2>Transaction Receipt</h2>
-              <span
-                className={
-                  receipt.status === 'SUCCESS'
-                    ? 'badge badge-ok'
-                    : receipt.status === 'FAILED'
-                      ? 'badge badge-danger'
-                      : 'badge badge-warn'
-                }
-              >
-                {receipt.status}
-              </span>
+        <Modal title="Transaction Receipt" onClose={() => setReceipt(null)} maxWidth={460}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+              <NextGenLogo size={32} />
+              <div>
+                <strong style={{ fontFamily: 'var(--font-display)', display: 'block' }}>{branding.brandName}</strong>
+                <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Transaction Receipt</span>
+              </div>
             </div>
-            <div className="kv-row"><span>Transaction ID</span><strong>{receipt.transactionIdDisplay}</strong></div>
-            <div className="kv-row"><span>Service</span><strong>{receipt.transactionType}</strong></div>
-            <div className="kv-row"><span>Operator</span><strong>{receipt.operatorId || '—'}</strong></div>
-            <div className="kv-row"><span>Account</span><strong>{receipt.accountNumber}</strong></div>
-            <div className="kv-row"><span>Request Amount</span><strong>{inr(receipt.requestAmount)}</strong></div>
-            <div className="kv-row"><span>Commission</span><strong>{inr(receipt.realizedCommissionAmount ?? receipt.quotedCommissionAmount)}</strong></div>
-            <div className="kv-row"><span>Net Deducted</span><strong>{inr(receipt.finalDeductedAmount ?? receipt.quotedDeductedAmount)}</strong></div>
-            <div className="kv-row"><span>Provider Ref</span><strong>{receipt.providerTransactionId || '—'}</strong></div>
-            <div className="kv-row"><span>Time</span><strong>{new Date(receipt.createdAt).toLocaleString()}</strong></div>
-            <div className="modal-actions no-print">
-              <button type="button" className="btn btn-ghost" onClick={() => window.print()}>Print</button>
-              <button type="button" className="btn btn-primary" onClick={() => setReceipt(null)}>Done</button>
+            <StatusBadge status={receipt.status} />
+          </div>
+
+          <div className="receipt-rows">
+            <div className="receipt-row">
+              <span>Transaction ID</span>
+              <code>{receipt.transactionIdDisplay}</code>
+            </div>
+            <div className="receipt-row">
+              <span>Service</span>
+              <strong>{receipt.transactionType}</strong>
+            </div>
+            <div className="receipt-row">
+              <span>Operator</span>
+              <strong>{receipt.operatorId || '—'}</strong>
+            </div>
+            <div className="receipt-row">
+              <span>Account / Mobile</span>
+              <strong>{receipt.accountNumber || '—'}</strong>
+            </div>
+            <div className="receipt-row">
+              <span>Request Amount</span>
+              <strong>{inr(receipt.requestAmount)}</strong>
+            </div>
+            <div className="receipt-row">
+              <span>Commission</span>
+              <strong style={{ color: 'var(--success)' }}>
+                {inr(receipt.realizedCommissionAmount ?? receipt.quotedCommissionAmount)}
+              </strong>
+            </div>
+            <div className="receipt-row">
+              <span>Net Deducted</span>
+              <strong>{inr(receipt.finalDeductedAmount ?? receipt.quotedDeductedAmount)}</strong>
+            </div>
+            <div className="receipt-row">
+              <span>Provider Ref</span>
+              <span>{receipt.providerTransactionId || '—'}</span>
+            </div>
+            <div className="receipt-row">
+              <span>Date &amp; Time</span>
+              <span>{new Date(receipt.createdAt).toLocaleString()}</span>
             </div>
           </div>
-        </div>
+
+          <div className="modal-actions no-print">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => void handleShareReceipt(receipt)}
+            >
+              <Share2 size={14} />
+              Share
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()}>
+              <Printer size={14} />
+              Print
+            </button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setReceipt(null)}>
+              Done
+            </button>
+          </div>
+        </Modal>
       ) : null}
     </div>
   )

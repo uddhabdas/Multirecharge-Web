@@ -3,6 +3,7 @@ import {
   getStoredToken,
   getSuperAdminTenantId,
 } from './client'
+import { resolveApiBaseUrl } from '../native/platform'
 import type {
   AdapterInfo,
   AdminDashboard,
@@ -31,7 +32,7 @@ import type {
   UserSummary,
 } from '../types/api'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
+const API_BASE = resolveApiBaseUrl()
 
 export function fetchAdminDashboard() {
   return apiRequest<AdminDashboard>('/v1/dashboard/admin')
@@ -351,4 +352,14 @@ export async function viewKycFile(id: string) {
   const blob = await res.blob()
   const url = URL.createObjectURL(blob)
   window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+export function updateTenantBranding(
+  tenantId: string,
+  payload: Partial<CreateTenantPayload> & { logoUrl?: string },
+) {
+  return apiRequest<TenantSummary>(`/v1/tenants/${encodeURIComponent(tenantId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
 }

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { BrandingProvider } from './auth/BrandingContext'
 import { ProtectedRoute } from './auth/ProtectedRoute'
+import { SplashPopup } from './components/SplashPopup'
 import { PortalLayout } from './layouts/PortalLayout'
 import { initNativeShell } from './native/capacitorSetup'
 import { initPushNotifications } from './native/pushNotifications'
@@ -29,6 +30,7 @@ export default function App() {
 
   return (
     <BrandingProvider>
+      <SplashPopup />
       <AuthProvider>
         <BrowserRouter>
           <Routes>

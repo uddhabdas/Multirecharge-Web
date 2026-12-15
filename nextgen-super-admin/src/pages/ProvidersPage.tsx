@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { KeyRound, PlugZap, Plus, Search, ShieldCheck } from 'lucide-react'
 import {
   listAdapters,
   listProviders,
@@ -8,6 +9,12 @@ import {
   updateServiceConfig,
   upsertProvider,
 } from '../api/admin'
+import {
+  Modal,
+  SkeletonList,
+  StatusBadge,
+  useToast,
+} from '../components'
 import type {
   AdapterInfo,
   ProviderConfigItem,
@@ -15,15 +22,20 @@ import type {
   TenantSummary,
 } from '../types/api'
 
+const SERVICE_FILTERS = ['ALL', 'RECHARGE', 'BBPS', 'DMT', 'AEPS'] as const
+
 export function ProvidersPage() {
+  const { showToast } = useToast()
   const [tenants, setTenants] = useState<TenantSummary[]>([])
-  const [selectedTenant, setSelectedTenant] = useState('demo-tenant')
+  const [selectedTenant, setSelectedTenant] = useState('')
   const [adapters, setAdapters] = useState<AdapterInfo[]>([])
   const [providers, setProviders] = useState<ProviderConfigItem[]>([])
   const [services, setServices] = useState<ServiceConfigItem[]>([])
+
+  const [search, setSearch] = useState('')
+  const [typeFilter, setTypeFilter] = useState<string>('ALL')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
 
   const [showModal, setShowModal] = useState(false)
   const [providerCode, setProviderCode] = useState('HTTP_WEBHOOK')
@@ -35,18 +47,35 @@ export function ProvidersPage() {
   const [apiKey, setApiKey] = useState('')
   const [saving, setSaving] = useState(false)
 
-  async function load(tenantId = selectedTenant) {
+  useEffect(() => {
+    let alive = true
+    Promise.all([listTenants(), listAdapters()])
+      .then(([tList, adList]) => {
+        if (!alive) return
+        setTenants(tList)
+        setAdapters(adList)
+        if (adList.length > 0) setProviderCode(adList[0].providerCode)
+        const defaultTenant =
+          tList.find((t) => t.tenantId !== 'nextgen-super-admin')?.tenantId ||
+          tList[0]?.tenantId ||
+          'demo-tenant'
+        setSelectedTenant(defaultTenant)
+      })
+      .catch((e: Error) => alive && setError(e.message))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const loadTenantConfig = useCallback(async (tenantId: string) => {
+    if (!tenantId) return
     setLoading(true)
     setError(null)
     try {
-      const [tList, adList, provList, svcList] = await Promise.all([
-        listTenants(),
-        listAdapters(),
+      const [provList, svcList] = await Promise.all([
         listProviders(tenantId),
         listServiceConfigs(tenantId),
       ])
-      setTenants(tList)
-      setAdapters(adList)
       setProviders(provList)
       setServices(svcList)
     } catch (e) {
@@ -54,11 +83,11 @@ export function ProvidersPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
-    void load(selectedTenant)
-  }, [selectedTenant])
+    if (selectedTenant) void loadTenantConfig(selectedTenant)
+  }, [selectedTenant, loadTenantConfig])
 
   async function handleSaveProvider(e: FormEvent) {
     e.preventDefault()
@@ -80,13 +109,13 @@ export function ProvidersPage() {
           timeoutMs: 10000,
         },
       })
-      setNotice(`Provider "${displayName}" configured for ${selectedTenant}.`)
+      showToast(`Provider "${displayName}" configured`, 'success')
       setShowModal(false)
       setDisplayName('')
       setEndpointUrl('')
       setStatusUrl('')
       setApiKey('')
-      await load(selectedTenant)
+      await loadTenantConfig(selectedTenant)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to save provider')
     } finally {
@@ -97,9 +126,10 @@ export function ProvidersPage() {
   async function handleToggleProvider(p: ProviderConfigItem) {
     try {
       await toggleProvider(p.id, p.tenantId, !p.enabled)
-      await load(selectedTenant)
+      showToast(`${p.displayName} ${!p.enabled ? 'enabled' : 'disabled'}`, 'success')
+      await loadTenantConfig(selectedTenant)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Toggle failed')
+      showToast(e instanceof Error ? e.message : 'Toggle failed', 'error')
     }
   }
 
@@ -109,27 +139,38 @@ export function ProvidersPage() {
         tenantId: s.tenantId,
         tenantEnabled: !s.tenantEnabled,
       })
-      setNotice(`${s.serviceModule} ${!s.tenantEnabled ? 'enabled' : 'disabled'} for ${s.tenantId}.`)
-      await load(selectedTenant)
+      showToast(`${s.serviceModule} ${!s.tenantEnabled ? 'enabled' : 'disabled'}`, 'success')
+      await loadTenantConfig(selectedTenant)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to update service')
+      showToast(e instanceof Error ? e.message : 'Failed to update service', 'error')
     }
   }
+
+  const filteredProviders = providers.filter((p) => {
+    if (typeFilter !== 'ALL' && p.providerType.toUpperCase() !== typeFilter) return false
+    const q = search.trim().toLowerCase()
+    if (!q) return true
+    return (
+      p.displayName.toLowerCase().includes(q) ||
+      p.providerCode.toLowerCase().includes(q) ||
+      p.providerType.toLowerCase().includes(q)
+    )
+  })
 
   return (
     <div>
       <div className="page-header">
         <div>
-          <h1>Providers & Services</h1>
-          <p>Manage recharge/BBPS/DMT upstream adapters, API keys, and service toggles per tenant.</p>
+          <h1>Providers &amp; Services</h1>
+          <p>Manage recharge, DTH, BBPS, DMT &amp; AEPS upstream adapters and service modules.</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setShowModal(true)}>
-          + Add provider
+          <Plus size={16} />
+          Add Provider
         </button>
       </div>
 
       {error ? <div className="error-box">{error}</div> : null}
-      {notice ? <div className="ok-box">{notice}</div> : null}
 
       <div className="toolbar">
         <select
@@ -143,131 +184,275 @@ export function ProvidersPage() {
             </option>
           ))}
         </select>
-        {adapters.map((a) => (
-          <span key={a.providerCode} className="badge badge-info">
-            Adapter: {a.providerCode}
-          </span>
+
+        <div className="search-input-wrap">
+          <Search size={15} className="search-input-icon" />
+          <input
+            className="input"
+            placeholder="Search provider…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ width: '100%', paddingLeft: '2.25rem' }}
+          />
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-primary btn-sm mobile-only"
+          onClick={() => setShowModal(true)}
+          style={{ marginLeft: 'auto' }}
+        >
+          <Plus size={14} /> Add Provider
+        </button>
+      </div>
+
+      <div className="chip-row" style={{ marginBottom: '1rem' }}>
+        {SERVICE_FILTERS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            className={`chip ${typeFilter === f ? 'active' : ''}`}
+            onClick={() => setTypeFilter(f)}
+          >
+            {f === 'ALL' ? 'All' : f}
+          </button>
         ))}
       </div>
 
-      <div className="stack">
-        <section className="panel">
+      <section className="panel" style={{ marginBottom: '1.15rem' }}>
+        <div className="panel-header">
           <h2>Configured Providers</h2>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Display Name</th>
-                  <th>Adapter Code</th>
-                  <th>Type</th>
-                  <th>Priority</th>
-                  <th>Credentials</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr><td colSpan={7} className="muted">Loading…</td></tr>
-                ) : providers.length === 0 ? (
-                  <tr><td colSpan={7} className="muted">No providers configured for this tenant.</td></tr>
-                ) : (
-                  providers.map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <strong>{p.displayName}</strong>
-                        <div className="muted" style={{ fontSize: '0.76rem' }}>{p.id}</div>
-                      </td>
-                      <td><code>{p.providerCode}</code></td>
-                      <td>{p.providerType}</td>
-                      <td>{p.priority}</td>
-                      <td>
-                        <span className={p.hasCredentials ? 'badge badge-ok' : 'badge badge-warn'}>
-                          {p.hasCredentials ? 'Encrypted' : 'None'}
-                        </span>
-                      </td>
-                      <td>
-                        <span className={p.enabled ? 'badge badge-ok' : 'badge badge-muted'}>
-                          {p.enabled ? 'ENABLED' : 'DISABLED'}
-                        </span>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => void handleToggleProvider(p)}
-                        >
-                          {p.enabled ? 'Disable' : 'Enable'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            {filteredProviders.length} configured
+          </span>
+        </div>
 
-        <section className="panel">
-          <h2>Service Module Controls</h2>
-          <div className="table-wrap">
-            <table>
-              <thead>
+        <div className="table-wrap desktop-only">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Provider</th>
+                <th>Adapter</th>
+                <th>Type</th>
+                <th>Priority</th>
+                <th>Credentials</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
                 <tr>
-                  <th>Service Module</th>
-                  <th>Platform Enabled</th>
-                  <th>Tenant Enabled</th>
-                  <th>Default Provider</th>
-                  <th>Action</th>
+                  <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>Loading…</td>
                 </tr>
-              </thead>
-              <tbody>
-                {services.map((s) => (
-                  <tr key={s.serviceModule}>
-                    <td><strong>{s.serviceModule}</strong></td>
-                    <td>{s.platformEnabled ? 'Yes' : 'No'}</td>
+              ) : filteredProviders.length === 0 ? (
+                <tr>
+                  <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>
+                    No providers configured for this tenant.
+                  </td>
+                </tr>
+              ) : (
+                filteredProviders.map((p, idx) => (
+                  <tr key={p.id}>
+                    <td style={{ color: 'var(--text-secondary)' }}>{idx + 1}</td>
                     <td>
-                      <span className={s.tenantEnabled ? 'badge badge-ok' : 'badge badge-danger'}>
-                        {s.tenantEnabled ? 'ACTIVE' : 'DISABLED'}
-                      </span>
+                      <strong>{p.displayName}</strong>
+                      <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>{p.id}</div>
                     </td>
-                    <td className="muted">{s.defaultProviderId || 'Auto'}</td>
+                    <td><code>{p.providerCode}</code></td>
+                    <td><span className="badge badge-info">{p.providerType}</span></td>
+                    <td><strong>{p.priority}</strong></td>
+                    <td>
+                      {p.hasCredentials ? (
+                        <span className="badge badge-ok">
+                          <KeyRound size={12} /> Configured
+                        </span>
+                      ) : (
+                        <span className="badge badge-warn">None</span>
+                      )}
+                    </td>
+                    <td><StatusBadge status={p.enabled ? 'ENABLED' : 'DISABLED'} /></td>
                     <td>
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => void handleToggleService(s)}
+                        role="switch"
+                        aria-checked={p.enabled}
+                        className={`switch ${p.enabled ? 'on' : ''}`}
+                        onClick={() => void handleToggleProvider(p)}
+                        title={p.enabled ? 'Disable provider' : 'Enable provider'}
                       >
-                        {s.tenantEnabled ? 'Disable' : 'Enable'}
+                        <span className="switch-thumb" />
                       </button>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="mobile-only">
+          {loading ? (
+            <SkeletonList count={3} />
+          ) : filteredProviders.length === 0 ? (
+            <div style={{ color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
+              No providers configured for this tenant.
+            </div>
+          ) : (
+            <div className="admin-mobile-list">
+              {filteredProviders.map((p) => (
+                <div key={p.id} className="mobile-card">
+                  <div className="mobile-card-row">
+                    <div className="mobile-card-left">
+                      <div className="mobile-card-icon">
+                        <PlugZap size={17} />
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ fontSize: '0.88rem' }}>{p.displayName}</strong>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                          {p.providerCode} · {p.providerType} · P{p.priority}
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                          {p.hasCredentials ? 'Credentials configured' : 'No credentials'}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <StatusBadge status={p.enabled ? 'ENABLED' : 'DISABLED'} />
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={p.enabled}
+                        className={`switch ${p.enabled ? 'on' : ''}`}
+                        onClick={() => void handleToggleProvider(p)}
+                      >
+                        <span className="switch-thumb" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-header">
+          <h2>Service Module Controls</h2>
+          <span className="badge badge-info">
+            <ShieldCheck size={13} /> Tenant Service Matrix
+          </span>
+        </div>
+
+        <div className="table-wrap desktop-only">
+          <table>
+            <thead>
+              <tr>
+                <th>Service Module</th>
+                <th>Platform Enabled</th>
+                <th>Tenant Enabled</th>
+                <th>Default Provider</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {services.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ color: 'var(--text-secondary)' }}>
+                    No service modules found.
+                  </td>
+                </tr>
+              ) : (
+                services.map((s) => (
+                  <tr key={s.serviceModule}>
+                    <td><strong>{s.serviceModule}</strong></td>
+                    <td>
+                      <span className={`badge ${s.platformEnabled ? 'badge-ok' : 'badge-muted'}`}>
+                        {s.platformEnabled ? 'Yes' : 'No'}
+                      </span>
+                    </td>
+                    <td><StatusBadge status={s.tenantEnabled ? 'ENABLED' : 'DISABLED'} /></td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{s.defaultProviderId || 'Auto'}</td>
+                    <td>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={s.tenantEnabled}
+                        className={`switch ${s.tenantEnabled ? 'on' : ''}`}
+                        onClick={() => void handleToggleService(s)}
+                      >
+                        <span className="switch-thumb" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="mobile-only">
+          {services.length === 0 ? (
+            <div style={{ color: 'var(--text-secondary)', fontSize: '0.86rem' }}>No service modules found.</div>
+          ) : (
+            <div className="admin-mobile-list">
+              {services.map((s) => (
+                <div key={s.serviceModule} className="mobile-card">
+                  <div className="mobile-card-row">
+                    <div>
+                      <strong style={{ fontSize: '0.86rem' }}>{s.serviceModule}</strong>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                        Platform: {s.platformEnabled ? 'Yes' : 'No'} · {s.defaultProviderId || 'Auto'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={s.tenantEnabled}
+                      className={`switch ${s.tenantEnabled ? 'on' : ''}`}
+                      onClick={() => void handleToggleService(s)}
+                    >
+                      <span className="switch-thumb" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
       {showModal ? (
-        <div className="modal-backdrop">
-          <form className="modal-card" onSubmit={handleSaveProvider}>
-            <div className="modal-header">
-              <h2>Add Provider ({selectedTenant})</h2>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowModal(false)}>Close</button>
-            </div>
+        <Modal title={`Add Provider (${selectedTenant})`} onClose={() => setShowModal(false)}>
+          <form onSubmit={handleSaveProvider}>
             <div className="form-grid">
-              <div className="field">
+              <div className="form-field">
                 <label>Adapter Code</label>
-                <select value={providerCode} onChange={(e) => setProviderCode(e.target.value)}>
-                  {adapters.map((a) => (
-                    <option key={a.providerCode} value={a.providerCode}>{a.providerCode}</option>
-                  ))}
+                <select
+                  className="select"
+                  value={providerCode}
+                  onChange={(e) => setProviderCode(e.target.value)}
+                >
+                  {adapters.length > 0 ? (
+                    adapters.map((a) => (
+                      <option key={a.providerCode} value={a.providerCode}>
+                        {a.providerCode}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="HTTP_WEBHOOK">HTTP_WEBHOOK</option>
+                  )}
                 </select>
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Provider Type</label>
-                <select value={providerType} onChange={(e) => setProviderType(e.target.value)}>
+                <select
+                  className="select"
+                  value={providerType}
+                  onChange={(e) => setProviderType(e.target.value)}
+                >
                   <option value="RECHARGE">RECHARGE</option>
                   <option value="BBPS">BBPS</option>
                   <option value="DMT">DMT</option>
@@ -275,55 +460,64 @@ export function ProvidersPage() {
                   <option value="OTHER">OTHER</option>
                 </select>
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Display Name</label>
                 <input
+                  className="input"
                   required
-                  placeholder="e.g. PaySprint Live"
+                  placeholder="e.g. Primary Recharge API"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                 />
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Priority (lower = preferred)</label>
                 <input
+                  className="input"
                   type="number"
                   value={priority}
                   onChange={(e) => setPriority(e.target.value)}
                 />
               </div>
-              <div className="field full">
-                <label>Upstream Initiate Endpoint URL (for HTTP_WEBHOOK)</label>
+              <div className="form-field full">
+                <label>Initiate Endpoint URL</label>
                 <input
-                  placeholder="https://api.aggregator.com/v1/recharge"
+                  className="input"
+                  placeholder="https://upstream.example.com/api/recharge"
                   value={endpointUrl}
                   onChange={(e) => setEndpointUrl(e.target.value)}
                 />
               </div>
-              <div className="field full">
-                <label>Status Check URL (optional)</label>
+              <div className="form-field full">
+                <label>Status Endpoint URL (optional)</label>
                 <input
-                  placeholder="https://api.aggregator.com/v1/status/{transactionId}"
+                  className="input"
+                  placeholder="https://upstream.example.com/api/status"
                   value={statusUrl}
                   onChange={(e) => setStatusUrl(e.target.value)}
                 />
               </div>
-              <div className="field full">
-                <label>API Key (stored AES-GCM encrypted)</label>
+              <div className="form-field full">
+                <label>API Credentials (stored AES-GCM encrypted)</label>
                 <input
+                  className="input"
                   type="password"
-                  placeholder="Secret API key"
+                  placeholder="Enter API key / secret"
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
                 />
               </div>
             </div>
             <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowModal(false)}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>Save Provider</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setShowModal(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? 'Saving…' : 'Save Provider'}
+              </button>
             </div>
           </form>
-        </div>
+        </Modal>
       ) : null}
     </div>
   )

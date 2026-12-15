@@ -1,5 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
+  CheckCircle2,
+  Search,
+  Send,
+  UserCheck,
+  UserPlus,
+  Users,
+  UserX,
+  XCircle,
+} from 'lucide-react'
+import {
   approveFundRequest,
   createRetailer,
   fetchTpinStatus,
@@ -9,16 +19,14 @@ import {
   transferToRetailer,
   updateRetailerStatus,
 } from '../api/portal'
+import { inr, Modal, StatCard, StatusBadge } from '../components'
 import type { FundRequestItem, RetailerItem } from '../types/api'
-
-function inr(v?: number) {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(v ?? 0)
-}
 
 export function DistributorPage() {
   const [retailers, setRetailers] = useState<RetailerItem[]>([])
   const [fundRequests, setFundRequests] = useState<FundRequestItem[]>([])
   const [tab, setTab] = useState<'retailers' | 'requests'>('retailers')
+  const [search, setSearch] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -139,6 +147,19 @@ export function DistributorPage() {
     }
   }
 
+  const activeCount = retailers.filter((r) => r.status === 'ACTIVE').length
+  const inactiveCount = retailers.length - activeCount
+
+  const filteredRetailers = retailers.filter((r) => {
+    const q = search.trim().toLowerCase()
+    if (!q) return true
+    return (
+      r.shopName.toLowerCase().includes(q) ||
+      (r.shopCity || '').toLowerCase().includes(q) ||
+      (r.contactMobile || '').toLowerCase().includes(q)
+    )
+  })
+
   return (
     <div>
       <div className="page-header">
@@ -146,29 +167,72 @@ export function DistributorPage() {
           <h1>Distributor Network</h1>
           <p>Onboard retailers, transfer wallet funds, and approve retailer top-up requests.</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}>
-          + Onboard Retailer
+        <button type="button" className="btn btn-gold" onClick={() => setShowCreate(true)}>
+          <UserPlus size={16} />
+          Onboard Retailer
         </button>
       </div>
 
       {error ? <div className="error-box">{error}</div> : null}
       {notice ? <div className="ok-box">{notice}</div> : null}
 
-      <div className="tabs">
-        <button
-          type="button"
-          className={`tab-btn ${tab === 'retailers' ? 'active' : ''}`}
-          onClick={() => setTab('retailers')}
-        >
-          My Retailers ({retailers.length})
-        </button>
-        <button
-          type="button"
-          className={`tab-btn ${tab === 'requests' ? 'active' : ''}`}
-          onClick={() => setTab('requests')}
-        >
-          Pending Fund Requests ({fundRequests.length})
-        </button>
+      <div className="grid-stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+        <StatCard label="Total Retailers" value={retailers.length} icon={<Users size={18} />} tone="purple" />
+        <StatCard label="Active Retailers" value={activeCount} icon={<UserCheck size={18} />} tone="green" />
+        <StatCard label="Inactive Retailers" value={inactiveCount} icon={<UserX size={18} />} tone="gold" />
+      </div>
+
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '0.75rem',
+          flexWrap: 'wrap',
+          marginBottom: '1rem',
+        }}
+      >
+        <div className="tabs">
+          <button
+            type="button"
+            className={`tab ${tab === 'retailers' ? 'active' : ''}`}
+            onClick={() => setTab('retailers')}
+          >
+            My Retailers ({retailers.length})
+          </button>
+          <button
+            type="button"
+            className={`tab ${tab === 'requests' ? 'active' : ''}`}
+            onClick={() => setTab('requests')}
+          >
+            Fund Requests
+            {fundRequests.length > 0 ? (
+              <span className="badge badge-magenta">{fundRequests.length}</span>
+            ) : null}
+          </button>
+        </div>
+
+        {tab === 'retailers' ? (
+          <div style={{ position: 'relative', minWidth: 240 }}>
+            <Search
+              size={15}
+              style={{
+                position: 'absolute',
+                left: '0.8rem',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--text-secondary)',
+              }}
+            />
+            <input
+              className="input"
+              placeholder="Search by shop, city or mobile…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{ paddingLeft: '2.3rem' }}
+            />
+          </div>
+        ) : null}
       </div>
 
       <section className="panel">
@@ -177,7 +241,7 @@ export function DistributorPage() {
             <table>
               <thead>
                 <tr>
-                  <th>Shop</th>
+                  <th>Retailer</th>
                   <th>City / Mobile</th>
                   <th>Available Balance</th>
                   <th>Status</th>
@@ -185,41 +249,64 @@ export function DistributorPage() {
                 </tr>
               </thead>
               <tbody>
-                {retailers.length === 0 ? (
-                  <tr><td colSpan={5} className="muted">No retailers onboarded yet.</td></tr>
+                {filteredRetailers.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} style={{ color: 'var(--text-secondary)' }}>
+                      No retailers onboarded yet.
+                    </td>
+                  </tr>
                 ) : (
-                  retailers.map((r) => (
-                    <tr key={r.id}>
-                      <td><strong>{r.shopName}</strong></td>
-                      <td className="muted">
-                        {r.shopCity || '—'} · {r.contactMobile || '—'}
-                      </td>
-                      <td><strong>{inr(r.availableBalance)}</strong></td>
-                      <td>
-                        <span className={r.status === 'ACTIVE' ? 'badge badge-ok' : 'badge badge-danger'}>
-                          {r.status}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="actions-row">
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => setTransferTarget(r)}
-                          >
-                            Send Balance
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => void handleToggleRetailer(r)}
-                          >
-                            {r.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                  filteredRetailers.map((r) => {
+                    const initials = r.shopName
+                      .split(' ')
+                      .map((w) => w[0])
+                      .join('')
+                      .slice(0, 2)
+                      .toUpperCase()
+                    return (
+                      <tr key={r.id}>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                            <div
+                              className="topbar-avatar"
+                              style={{ width: 32, height: 32, fontSize: '0.75rem' }}
+                            >
+                              {initials}
+                            </div>
+                            <strong>{r.shopName}</strong>
+                          </div>
+                        </td>
+                        <td style={{ color: 'var(--text-secondary)' }}>
+                          {r.shopCity || '—'} · {r.contactMobile || '—'}
+                        </td>
+                        <td><strong>{inr(r.availableBalance)}</strong></td>
+                        <td><StatusBadge status={r.status} /></td>
+                        <td>
+                          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn btn-gold btn-sm"
+                              onClick={() => setTransferTarget(r)}
+                            >
+                              <Send size={13} />
+                              Send Balance
+                            </button>
+                            <button
+                              type="button"
+                              className={r.status === 'ACTIVE' ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm'}
+                              onClick={() => void handleToggleRetailer(r)}
+                            >
+                              {r.status === 'ACTIVE'
+                                ? 'Suspend'
+                                : r.status === 'LOCKED'
+                                  ? 'Unlock Account'
+                                  : 'Activate'}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })
                 )}
               </tbody>
             </table>
@@ -238,20 +325,37 @@ export function DistributorPage() {
               </thead>
               <tbody>
                 {fundRequests.length === 0 ? (
-                  <tr><td colSpan={5} className="muted">No pending requests.</td></tr>
+                  <tr>
+                    <td colSpan={5} style={{ color: 'var(--text-secondary)' }}>No pending requests.</td>
+                  </tr>
                 ) : (
                   fundRequests.map((f) => (
                     <tr key={f.id}>
                       <td><strong>{inr(f.amount)}</strong></td>
-                      <td>{f.paymentMode} · {f.bankReference || '—'}</td>
-                      <td className="muted">{f.remarks || '—'}</td>
-                      <td className="muted">{new Date(f.createdAt).toLocaleString()}</td>
                       <td>
-                        <div className="actions-row">
-                          <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleApprove(f.id)}>
+                        <span className="badge badge-info">{f.paymentMode}</span>{' '}
+                        <span style={{ color: 'var(--text-secondary)' }}>{f.bankReference || '—'}</span>
+                      </td>
+                      <td style={{ color: 'var(--text-secondary)' }}>{f.remarks || '—'}</td>
+                      <td style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
+                        {new Date(f.createdAt).toLocaleString()}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '0.45rem' }}>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => void handleApprove(f.id)}
+                          >
+                            <CheckCircle2 size={13} />
                             Approve
                           </button>
-                          <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleReject(f.id)}>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => void handleReject(f.id)}
+                          >
+                            <XCircle size={13} />
                             Reject
                           </button>
                         </div>
@@ -266,68 +370,109 @@ export function DistributorPage() {
       </section>
 
       {showCreate ? (
-        <div className="modal-backdrop">
-          <form className="modal-card" onSubmit={handleCreateRetailer}>
-            <div className="modal-header">
-              <h2>Onboard Retailer</h2>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowCreate(false)}>Close</button>
-            </div>
+        <Modal title="Onboard Retailer" onClose={() => setShowCreate(false)}>
+          <form onSubmit={handleCreateRetailer}>
             <div className="form-grid">
-              <div className="field full">
+              <div className="form-field">
                 <label>Shop Name</label>
-                <input required value={shopName} onChange={(e) => setShopName(e.target.value)} />
+                <input
+                  className="input"
+                  required
+                  value={shopName}
+                  onChange={(e) => setShopName(e.target.value)}
+                />
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Owner Full Name</label>
-                <input required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                <input
+                  className="input"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                />
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Mobile</label>
-                <input required value={mobile} onChange={(e) => setMobile(e.target.value)} />
+                <input
+                  className="input"
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  minLength={10}
+                  maxLength={10}
+                  pattern="[0-9]{10}"
+                  placeholder="10-digit mobile"
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                />
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Login Username</label>
-                <input required minLength={3} value={username} onChange={(e) => setUsername(e.target.value)} />
+                <input
+                  className="input"
+                  required
+                  minLength={3}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Initial Password (min 8)</label>
-                <input required type="password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+                <input
+                  className="input"
+                  required
+                  type="password"
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
               </div>
-              <div className="field full">
+              <div className="form-field">
                 <label>City</label>
-                <input value={city} onChange={(e) => setCity(e.target.value)} />
+                <input
+                  className="input"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                />
               </div>
             </div>
             <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowCreate(false)}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>Create Retailer</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setShowCreate(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                <UserPlus size={15} />
+                {saving ? 'Creating…' : 'Create Retailer'}
+              </button>
             </div>
           </form>
-        </div>
+        </Modal>
       ) : null}
 
       {transferTarget ? (
-        <div className="modal-backdrop">
-          <form className="modal-card" onSubmit={handleTransfer} style={{ maxWidth: 420 }}>
-            <div className="modal-header">
-              <h2>Transfer to {transferTarget.shopName}</h2>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTransferTarget(null)}>Close</button>
-            </div>
-            <div className="field">
+        <Modal
+          title={`Transfer to ${transferTarget.shopName}`}
+          onClose={() => setTransferTarget(null)}
+          maxWidth={420}
+        >
+          <form onSubmit={handleTransfer}>
+            <div className="form-field">
               <label>Amount (₹)</label>
               <input
-                required
+                className="input"
                 type="number"
                 min={1}
                 step="0.01"
+                required
                 value={transferAmount}
                 onChange={(e) => setTransferAmount(e.target.value)}
               />
             </div>
             {hasTpin ? (
-              <div className="field">
+              <div className="form-field" style={{ marginTop: '0.75rem' }}>
                 <label>Transaction PIN (T-PIN)</label>
                 <input
+                  className="input"
                   required
                   type="password"
                   inputMode="numeric"
@@ -340,11 +485,16 @@ export function DistributorPage() {
               </div>
             ) : null}
             <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setTransferTarget(null)}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>Send Balance</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setTransferTarget(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-gold" disabled={saving}>
+                <Send size={15} />
+                {saving ? 'Sending…' : 'Send Balance'}
+              </button>
             </div>
           </form>
-        </div>
+        </Modal>
       ) : null}
     </div>
   )
