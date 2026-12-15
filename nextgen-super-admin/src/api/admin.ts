@@ -13,6 +13,8 @@ import type {
   CreateUserPayload,
   FundRequestItem,
   FundRequestStatus,
+  KycDocumentItem,
+  KycStatus,
   PageResponse,
   ProviderConfigItem,
   ReportSummary,
@@ -20,8 +22,10 @@ import type {
   ServiceConfigItem,
   SubscriptionPlan,
   SubscriptionStatus,
+  SupportTicketItem,
   TenantStatus,
   TenantSummary,
+  TicketStatus,
   TransactionItem,
   UserStatus,
   UserSummary,
@@ -303,4 +307,48 @@ export async function downloadTransactionsCsv(params: {
   a.download = 'nextgen-transactions.csv'
   a.click()
   URL.revokeObjectURL(url)
+}
+
+export function listSupportTickets(params: { status?: TicketStatus | ''; tenantId?: string; page?: number }) {
+  const q = new URLSearchParams({ page: String(params.page ?? 0), size: '25' })
+  if (params.status) q.set('status', params.status)
+  if (params.tenantId) q.set('tenantId', params.tenantId)
+  return apiRequest<PageResponse<SupportTicketItem>>(`/v1/tickets?${q.toString()}`)
+}
+
+export function updateSupportTicket(id: string, payload: { status: TicketStatus; resolutionNotes: string }) {
+  return apiRequest<SupportTicketItem>(`/v1/tickets/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function listKycQueue(params: { status?: KycStatus | ''; tenantId?: string; page?: number }) {
+  const q = new URLSearchParams({ page: String(params.page ?? 0), size: '25' })
+  if (params.status) q.set('status', params.status)
+  if (params.tenantId) q.set('tenantId', params.tenantId)
+  return apiRequest<PageResponse<KycDocumentItem>>(`/v1/kyc/queue?${q.toString()}`)
+}
+
+export function approveKycDocument(id: string) {
+  return apiRequest<KycDocumentItem>(`/v1/kyc/${id}/approve`, { method: 'POST' })
+}
+
+export function rejectKycDocument(id: string, reason: string) {
+  return apiRequest<KycDocumentItem>(`/v1/kyc/${id}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
+}
+
+export async function viewKycFile(id: string) {
+  const headers = new Headers()
+  headers.set('X-Tenant-Id', getSuperAdminTenantId())
+  const token = getStoredToken()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const res = await fetch(`${API_BASE}/v1/kyc/${id}/file`, { headers })
+  if (!res.ok) throw new Error(`Failed to fetch file (${res.status})`)
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  window.open(url, '_blank', 'noopener,noreferrer')
 }

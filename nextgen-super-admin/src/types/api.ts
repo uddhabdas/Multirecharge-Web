@@ -233,3 +233,47 @@ export interface AuditLogItem {
   summary?: string
   createdAt: string
 }
+
+export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED'
+export type TicketCategory =
+  | 'TRANSACTION_DISPUTE'
+  | 'WALLET_ISSUE'
+  | 'KYC_QUERY'
+  | 'TECHNICAL'
+  | 'GENERAL'
+
+export interface SupportTicketItem {
+  id: string
+  tenantId: string
+  ticketNumber: string
+  userId: string
+  retailerId?: string
+  distributorId?: string
+  transactionId?: string
+  category: TicketCategory
+  priority: string
+  status: TicketStatus
+  subject: string
+  description: string
+  resolutionNotes?: string
+  slaDueAt?: string
+  resolvedAt?: string
+  createdAt: string
+}
+
+export type KycStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+
+export interface KycDocumentItem {
+  id: string
+  tenantId: string
+  userId: string
+  retailerId?: string
+  docType: string
+  docNumber?: string
+  fileName: string
+  contentType: string
+  status: KycStatus
+  rejectionReason?: string
+  reviewedAt?: string
+  createdAt: string
+}

@@ -14,6 +14,7 @@ import { WalletPage } from './pages/WalletPage'
 import { TransactionsPage } from './pages/TransactionsPage'
 import { DistributorPage } from './pages/DistributorPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { SupportKycPage } from './pages/SupportKycPage'
 
 export default function App() {
   useEffect(() => {
@@ -39,6 +40,7 @@ export default function App() {
                 <Route path="wallet" element={<WalletPage />} />
                 <Route path="transactions" element={<TransactionsPage />} />
                 <Route path="distributor" element={<DistributorPage />} />
+                <Route path="support" element={<SupportKycPage />} />
                 <Route path="profile" element={<ProfilePage />} />
               </Route>
             </Route>

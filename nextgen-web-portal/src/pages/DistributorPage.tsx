@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import {
   approveFundRequest,
   createRetailer,
+  fetchTpinStatus,
   listFundRequests,
   listRetailers,
   rejectFundRequest,
@@ -31,17 +32,21 @@ export function DistributorPage() {
 
   const [transferTarget, setTransferTarget] = useState<RetailerItem | null>(null)
   const [transferAmount, setTransferAmount] = useState('1000')
+  const [transferTpin, setTransferTpin] = useState('')
+  const [hasTpin, setHasTpin] = useState(false)
   const [saving, setSaving] = useState(false)
 
   async function load() {
     setError(null)
     try {
-      const [rPage, frPage] = await Promise.all([
+      const [rPage, frPage, tpinSt] = await Promise.all([
         listRetailers(),
         listFundRequests('PENDING'),
+        fetchTpinStatus().catch(() => ({ hasTpin: false })),
       ])
       setRetailers(rPage.content)
       setFundRequests(frPage.content)
+      setHasTpin(tpinSt.hasTpin)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load distributor data')
     }
@@ -90,9 +95,11 @@ export function DistributorPage() {
         toOwnerId: transferTarget.id,
         amount: Number(transferAmount),
         narration: `Distributor balance transfer to ${transferTarget.shopName}`,
+        tpin: hasTpin && transferTpin.trim() ? transferTpin.trim() : undefined,
       })
       setNotice(`Transferred ${inr(Number(transferAmount))} to ${transferTarget.shopName}.`)
       setTransferTarget(null)
+      setTransferTpin('')
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Wallet transfer failed')
@@ -317,6 +324,21 @@ export function DistributorPage() {
                 onChange={(e) => setTransferAmount(e.target.value)}
               />
             </div>
+            {hasTpin ? (
+              <div className="field">
+                <label>Transaction PIN (T-PIN)</label>
+                <input
+                  required
+                  type="password"
+                  inputMode="numeric"
+                  minLength={4}
+                  maxLength={6}
+                  value={transferTpin}
+                  onChange={(e) => setTransferTpin(e.target.value)}
+                  placeholder="4-6 digit T-PIN"
+                />
+              </div>
+            ) : null}
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setTransferTarget(null)}>Cancel</button>
               <button type="submit" className="btn btn-primary" disabled={saving}>Send Balance</button>

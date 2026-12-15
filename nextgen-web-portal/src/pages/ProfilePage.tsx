@@ -1,16 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   changePassword,
+  fetchTpinStatus,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  setTpin,
 } from '../api/portal'
 import { useAuth } from '../auth/AuthContext'
-import type { NotificationItem } from '../types/api'
+import type { NotificationItem, TpinStatus } from '../types/api'
 
 export function ProfilePage() {
   const { user } = useAuth()
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
+  const [tpinStatus, setTpinStatus] = useState<TpinStatus | null>(null)
+  const [tpinPassword, setTpinPassword] = useState('')
+  const [newTpin, setNewTpin] = useState('')
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -18,8 +23,12 @@ export function ProfilePage() {
 
   async function load() {
     try {
-      const page = await listNotifications()
+      const [page, tpin] = await Promise.all([
+        listNotifications(),
+        fetchTpinStatus().catch(() => null),
+      ])
       setNotifications(page.content)
+      setTpinStatus(tpin)
     } catch {
       // ignore
     }
@@ -40,6 +49,21 @@ export function ProfilePage() {
       setNewPassword('')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Password change failed')
+    }
+  }
+
+  async function handleSaveTpin(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setNotice(null)
+    try {
+      await setTpin(tpinPassword, newTpin)
+      setNotice('Transaction PIN (T-PIN) updated successfully.')
+      setTpinPassword('')
+      setNewTpin('')
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'T-PIN update failed')
     }
   }
 
@@ -130,6 +154,41 @@ export function ProfilePage() {
               />
             </div>
             <button type="submit" className="btn btn-primary">Update Password</button>
+          </form>
+
+          <form className="panel" onSubmit={handleSaveTpin}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <h2 style={{ margin: 0 }}>Transaction PIN (T-PIN)</h2>
+              <span className={tpinStatus?.hasTpin ? 'badge badge-ok' : 'badge badge-warn'}>
+                {tpinStatus?.hasTpin ? 'Configured' : 'Not Set'}
+              </span>
+            </div>
+            <div className="field">
+              <label>Current Login Password</label>
+              <input
+                required
+                type="password"
+                value={tpinPassword}
+                onChange={(e) => setTpinPassword(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label>4-6 Digit Numeric T-PIN</label>
+              <input
+                required
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]{4,6}"
+                minLength={4}
+                maxLength={6}
+                value={newTpin}
+                onChange={(e) => setNewTpin(e.target.value)}
+                placeholder="e.g. 246810"
+              />
+            </div>
+            <button type="submit" className="btn btn-primary">
+              {tpinStatus?.hasTpin ? 'Reset T-PIN' : 'Set T-PIN'}
+            </button>
           </form>
         </div>
       </div>

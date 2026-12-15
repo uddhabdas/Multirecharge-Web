@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   checkTransactionStatus,
+  createSupportTicket,
   downloadCsvReport,
   listTransactions,
 } from '../api/portal'
@@ -17,7 +18,11 @@ export function TransactionsPage() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [selected, setSelected] = useState<TransactionItem | null>(null)
+  const [disputeTx, setDisputeTx] = useState<TransactionItem | null>(null)
+  const [disputeReason, setDisputeReason] = useState('')
+  const [submittingDispute, setSubmittingDispute] = useState(false)
 
   async function load() {
     setLoading(true)
@@ -50,6 +55,29 @@ export function TransactionsPage() {
     }
   }
 
+  async function handleSubmitDispute(e: FormEvent) {
+    e.preventDefault()
+    if (!disputeTx) return
+    setSubmittingDispute(true)
+    setError(null)
+    try {
+      const tkt = await createSupportTicket({
+        subject: `Dispute: ${disputeTx.transactionIdDisplay} (₹${disputeTx.requestAmount})`,
+        description: disputeReason.trim(),
+        category: 'TRANSACTION_DISPUTE',
+        priority: 'HIGH',
+        transactionId: disputeTx.id,
+      })
+      setNotice(`Dispute ticket ${tkt.ticketNumber} created. Track it in Support & KYC.`)
+      setDisputeTx(null)
+      setDisputeReason('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to create dispute')
+    } finally {
+      setSubmittingDispute(false)
+    }
+  }
+
   return (
     <div>
       <div className="page-header">
@@ -67,6 +95,7 @@ export function TransactionsPage() {
       </div>
 
       {error ? <div className="error-box">{error}</div> : null}
+      {notice ? <div className="ok-box">{notice}</div> : null}
 
       <div className="toolbar">
         <select className="select" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -148,6 +177,16 @@ export function TransactionsPage() {
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(tx)}>
                           Receipt
                         </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => {
+                            setDisputeTx(tx)
+                            setDisputeReason('')
+                          }}
+                        >
+                          Dispute
+                        </button>
                         {tx.status === 'PENDING' ? (
                           <button
                             type="button"
@@ -187,6 +226,35 @@ export function TransactionsPage() {
               <button type="button" className="btn btn-primary" onClick={() => setSelected(null)}>Close</button>
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {disputeTx ? (
+        <div className="modal-backdrop">
+          <form className="modal-card" onSubmit={handleSubmitDispute}>
+            <div className="modal-header">
+              <h2>Raise Dispute #{disputeTx.transactionIdDisplay}</h2>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDisputeTx(null)}>Close</button>
+            </div>
+            <div className="kv-row"><span>Account</span><strong>{disputeTx.accountNumber || '—'}</strong></div>
+            <div className="kv-row"><span>Amount</span><strong>{inr(disputeTx.requestAmount)}</strong></div>
+            <div className="field" style={{ marginTop: 12 }}>
+              <label>Describe the issue</label>
+              <textarea
+                required
+                rows={4}
+                value={disputeReason}
+                onChange={(e) => setDisputeReason(e.target.value)}
+                placeholder="e.g. Amount deducted from wallet but customer mobile not recharged"
+              />
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setDisputeTx(null)}>Cancel</button>
+              <button type="submit" className="btn btn-primary" disabled={submittingDispute}>
+                {submittingDispute ? 'Submitting…' : 'Submit Dispute'}
+              </button>
+            </div>
+          </form>
         </div>
       ) : null}
     </div>

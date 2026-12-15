@@ -8,6 +8,7 @@ const links = [
   { to: '/fund-requests', label: 'Fund Requests' },
   { to: '/providers', label: 'Providers' },
   { to: '/commission', label: 'Commission' },
+  { to: '/support-kyc', label: 'Support & KYC' },
   { to: '/reports', label: 'Reports & Audit' },
 ]
 

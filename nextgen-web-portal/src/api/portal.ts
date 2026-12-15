@@ -6,16 +6,28 @@ import {
 } from './client'
 import { resolveApiBaseUrl } from '../native/platform'
 import type {
+  ApiResponse,
+  BillFetchResult,
   CommissionPreview,
   DistributorDashboard,
   FundRequestItem,
+  KycDocType,
+  KycDocumentItem,
+  KycStatus,
   LedgerEntryItem,
   LoginResponse,
   NotificationItem,
+  OperatorDetectResult,
+  OtpSendResult,
   PageResponse,
+  RechargePlan,
   RetailerDashboard,
   RetailerItem,
+  SupportTicketItem,
   TenantBranding,
+  TicketCategory,
+  TicketStatus,
+  TpinStatus,
   TransactionItem,
   WalletDto,
 } from '../types/api'
@@ -87,6 +99,8 @@ export function initiateTransaction(payload: {
   accountName?: string
   amount: number
   customerMobile?: string
+  tpin?: string
+  otp?: string
   metadata?: Record<string, unknown>
 }) {
   return apiRequest<TransactionItem>('/v1/transactions', {
@@ -183,6 +197,7 @@ export function transferToRetailer(payload: {
   toOwnerId: string
   amount: number
   narration?: string
+  tpin?: string
 }) {
   return apiRequest<void>('/v1/wallets/transfer', {
     method: 'POST',
@@ -191,6 +206,7 @@ export function transferToRetailer(payload: {
       toOwnerType: 'RETAILER',
       amount: payload.amount,
       narration: payload.narration || 'Distributor wallet load',
+      tpin: payload.tpin,
     }),
   })
 }
@@ -249,4 +265,121 @@ export async function downloadCsvReport(params: { status?: string; type?: string
   a.download = 'transactions-report.csv'
   a.click()
   URL.revokeObjectURL(url)
+}
+
+export function detectOperator(mobile: string) {
+  return apiRequest<OperatorDetectResult>(
+    `/v1/catalog/detect-operator?mobile=${encodeURIComponent(mobile)}`,
+  )
+}
+
+export function fetchPlans(operatorId: string, circle = 'ALL', type = 'RECHARGE_MOBILE') {
+  const q = new URLSearchParams({ operatorId, circle, type })
+  return apiRequest<RechargePlan[]>(`/v1/catalog/plans?${q.toString()}`)
+}
+
+export function fetchBill(payload: {
+  operatorId: string
+  accountNumber: string
+  transactionType: string
+}) {
+  return apiRequest<BillFetchResult>('/v1/catalog/fetch-bill', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function fetchTpinStatus() {
+  return apiRequest<TpinStatus>('/v1/security/tpin/status')
+}
+
+export function setTpin(currentPassword: string, tpin: string) {
+  return apiRequest<void>('/v1/security/tpin/set', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, tpin }),
+  })
+}
+
+export function sendOtp(purpose = 'TRANSACTION', channel = 'SMS') {
+  return apiRequest<OtpSendResult>('/v1/security/otp/send', {
+    method: 'POST',
+    body: JSON.stringify({ purpose, channel }),
+  })
+}
+
+export function verifyOtp(purpose = 'TRANSACTION', otp: string) {
+  return apiRequest<{ verified: boolean }>('/v1/security/otp/verify', {
+    method: 'POST',
+    body: JSON.stringify({ purpose, otp }),
+  })
+}
+
+export function createSupportTicket(payload: {
+  subject: string
+  description: string
+  category: TicketCategory
+  priority?: string
+  transactionId?: string
+}) {
+  return apiRequest<SupportTicketItem>('/v1/tickets', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function listSupportTickets(status?: TicketStatus | '', page = 0) {
+  const q = new URLSearchParams({ page: String(page), size: '25' })
+  if (status) q.set('status', status)
+  return apiRequest<PageResponse<SupportTicketItem>>(`/v1/tickets?${q.toString()}`)
+}
+
+export function updateSupportTicket(id: string, payload: { status: TicketStatus; resolutionNotes: string }) {
+  return apiRequest<SupportTicketItem>(`/v1/tickets/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function uploadKycDocument(file: File, docType: KycDocType, docNumber?: string) {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('docType', docType)
+  if (docNumber?.trim()) form.append('docNumber', docNumber.trim())
+
+  const headers = new Headers()
+  headers.set('X-Tenant-Id', getActiveTenantId())
+  const token = getStoredToken()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
+  const res = await fetch(`${API_BASE}/v1/kyc/upload`, {
+    method: 'POST',
+    headers,
+    body: form,
+  })
+  const body = (await res.json()) as ApiResponse<KycDocumentItem>
+  if (!res.ok || !body?.success) {
+    throw new Error(body?.message || `Upload failed (${res.status})`)
+  }
+  return body.data
+}
+
+export function listMyKycDocuments() {
+  return apiRequest<KycDocumentItem[]>('/v1/kyc/my')
+}
+
+export function listKycQueue(status?: KycStatus | '', page = 0) {
+  const q = new URLSearchParams({ page: String(page), size: '25' })
+  if (status) q.set('status', status)
+  return apiRequest<PageResponse<KycDocumentItem>>(`/v1/kyc/queue?${q.toString()}`)
+}
+
+export function approveKycDocument(id: string) {
+  return apiRequest<KycDocumentItem>(`/v1/kyc/${id}/approve`, { method: 'POST' })
+}
+
+export function rejectKycDocument(id: string, reason: string) {
+  return apiRequest<KycDocumentItem>(`/v1/kyc/${id}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
 }

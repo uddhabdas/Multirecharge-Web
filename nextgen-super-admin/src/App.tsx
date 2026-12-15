@@ -10,6 +10,7 @@ import { ProvidersPage } from './pages/ProvidersPage'
 import { CommissionPage } from './pages/CommissionPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { FundRequestsPage } from './pages/FundRequestsPage'
+import { SupportKycPage } from './pages/SupportKycPage'
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
               <Route path="fund-requests" element={<FundRequestsPage />} />
               <Route path="providers" element={<ProvidersPage />} />
               <Route path="commission" element={<CommissionPage />} />
+              <Route path="support-kyc" element={<SupportKycPage />} />
               <Route path="reports" element={<ReportsPage />} />
             </Route>
           </Route>

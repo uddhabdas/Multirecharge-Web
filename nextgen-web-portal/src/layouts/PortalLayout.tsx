@@ -45,6 +45,9 @@ export function PortalLayout() {
               Distributor Network
             </NavLink>
           ) : null}
+          <NavLink to="/support" className={({ isActive }) => (isActive ? 'active' : undefined)}>
+            Support &amp; KYC
+          </NavLink>
           <NavLink to="/profile" className={({ isActive }) => (isActive ? 'active' : undefined)}>
             <span>Notifications &amp; Account</span>
             {unread > 0 ? <span className="badge badge-warn">{unread}</span> : null}
