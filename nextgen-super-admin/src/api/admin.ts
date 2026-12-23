@@ -197,6 +197,8 @@ export function createCommissionProfile(payload: {
   profileType?: string
   rules: CommissionRule[]
   isDefault: boolean
+  tpin?: string
+  otp?: string
 }) {
   return apiRequest<CommissionProfile>('/v1/commission/profiles', {
     method: 'POST',
@@ -212,6 +214,8 @@ export function updateCommissionProfile(
     profileType?: string
     rules: CommissionRule[]
     isDefault: boolean
+    tpin?: string
+    otp?: string
   },
 ) {
   return apiRequest<CommissionProfile>(`/v1/commission/profiles/${id}`, {
@@ -220,8 +224,12 @@ export function updateCommissionProfile(
   })
 }
 
-export function deleteCommissionProfile(id: string) {
-  return apiRequest<void>(`/v1/commission/profiles/${id}`, {
+export function deleteCommissionProfile(id: string, tpin?: string, otp?: string) {
+  const q = new URLSearchParams()
+  if (tpin) q.set('tpin', tpin)
+  if (otp) q.set('otp', otp)
+  const qs = q.toString() ? `?${q.toString()}` : ''
+  return apiRequest<void>(`/v1/commission/profiles/${id}${qs}`, {
     method: 'DELETE',
   })
 }
@@ -253,12 +261,12 @@ export function enableTenantTransactions(tenantId: string) {
   )
 }
 
-export function sendSecurityOtp(purpose = 'CREDIT_GRANT', channel = 'SMS') {
+export function sendSecurityOtp(purpose = 'CREDIT_GRANT', channel = 'SMS', tpin?: string) {
   return apiRequest<{ maskedTarget: string; expiresInSeconds: number; devOtp?: string | null }>(
     '/v1/security/otp/send',
     {
       method: 'POST',
-      body: JSON.stringify({ purpose, channel }),
+      body: JSON.stringify({ purpose, channel, tpin: tpin || undefined }),
     },
   )
 }

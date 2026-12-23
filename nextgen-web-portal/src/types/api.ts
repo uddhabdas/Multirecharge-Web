@@ -204,6 +204,7 @@ export interface UserSummary {
   status: string
   distributorId?: string | null
   retailerId?: string | null
+  commissionProfileId?: string | null
   createdAt: string
 }
 

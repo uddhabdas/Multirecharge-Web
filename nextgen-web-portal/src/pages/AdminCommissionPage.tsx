@@ -3,10 +3,12 @@ import { Edit3, Percent, Plus, Trash2 } from 'lucide-react'
 import {
   createCommissionProfile,
   deleteCommissionProfile,
+  fetchTpinStatus,
   listCommissionProfiles,
+  sendOtp,
   updateCommissionProfile,
 } from '../api/portal'
-import { Modal } from '../components'
+import { ChainedSecurityVerify, Modal } from '../components'
 import type { CommissionProfile, CommissionRule } from '../types/api'
 
 interface SlabDraft {
@@ -43,14 +45,22 @@ export function AdminCommissionPage() {
   const [description, setDescription] = useState('')
   const [isDefault, setIsDefault] = useState(false)
   const [slabs, setSlabs] = useState<SlabDraft[]>([EMPTY_SLAB])
+  const [hasTpin, setHasTpin] = useState(false)
+  const [commTpin, setCommTpin] = useState('')
+  const [commOtp, setCommOtp] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<CommissionProfile | null>(null)
   const [saving, setSaving] = useState(false)
 
   async function load() {
     setLoading(true)
     setError(null)
     try {
-      const list = await listCommissionProfiles()
+      const [list, tpinSt] = await Promise.all([
+        listCommissionProfiles(),
+        fetchTpinStatus().catch(() => ({ hasTpin: false })),
+      ])
       setProfiles(list)
+      setHasTpin(tpinSt.hasTpin)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load commission profiles')
     } finally {
@@ -68,6 +78,8 @@ export function AdminCommissionPage() {
     setDescription('')
     setIsDefault(false)
     setSlabs([{ ...EMPTY_SLAB }])
+    setCommTpin('')
+    setCommOtp('')
     setShowModal(true)
   }
 
@@ -87,6 +99,8 @@ export function AdminCommissionPage() {
       retailerFixed: String(r.retailerFixed ?? 0),
     }))
     setSlabs(mapped.length > 0 ? mapped : [{ ...EMPTY_SLAB }])
+    setCommTpin('')
+    setCommOtp('')
     setShowModal(true)
   }
 
@@ -108,14 +122,20 @@ export function AdminCommissionPage() {
         distributorPercent: Number(s.distributorPercent || 0),
         retailerFixed: Number(s.retailerFixed || 0),
       }))
+      const sec = {
+        tpin: hasTpin && commTpin.trim() ? commTpin.trim() : undefined,
+        otp: commOtp.trim(),
+      }
       if (editing) {
-        await updateCommissionProfile(editing.id, { name, description, rules, isDefault })
+        await updateCommissionProfile(editing.id, { name, description, rules, isDefault, ...sec })
         setNotice(`Updated profile "${name}".`)
       } else {
-        await createCommissionProfile({ name, description, rules, isDefault })
+        await createCommissionProfile({ name, description, rules, isDefault, ...sec })
         setNotice(`Created commission profile "${name}".`)
       }
       setShowModal(false)
+      setCommTpin('')
+      setCommOtp('')
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to save commission profile')
@@ -124,14 +144,26 @@ export function AdminCommissionPage() {
     }
   }
 
-  async function handleDelete(p: CommissionProfile) {
-    if (!window.confirm(`Delete profile "${p.name}"?`)) return
+  async function handleConfirmDelete(e: FormEvent) {
+    e.preventDefault()
+    if (!deleteTarget) return
+    setSaving(true)
+    setError(null)
     try {
-      await deleteCommissionProfile(p.id)
-      setNotice(`Deleted "${p.name}".`)
+      await deleteCommissionProfile(
+        deleteTarget.id,
+        hasTpin && commTpin.trim() ? commTpin.trim() : undefined,
+        commOtp.trim(),
+      )
+      setNotice(`Deleted "${deleteTarget.name}".`)
+      setDeleteTarget(null)
+      setCommTpin('')
+      setCommOtp('')
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Delete failed')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -141,8 +173,8 @@ export function AdminCommissionPage() {
         <div>
           <h1>Commission Engine</h1>
           <p>
-            Configure operator &amp; service commission slabs for Distributors and Retailers
-            (Direct Admin retailers receive zero distributor split automatically).
+            Configure operator &amp; service commission slabs. New Distributors start with the Default slab;
+            OTP authorization is required for commission updates.
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={openNew}>
@@ -180,7 +212,15 @@ export function AdminCommissionPage() {
                     <Edit3 size={14} /> Edit Slabs
                   </button>
                   {!p.isDefault ? (
-                    <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleDelete(p)}>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => {
+                        setDeleteTarget(p)
+                        setCommTpin('')
+                        setCommOtp('')
+                      }}
+                    >
                       <Trash2 size={14} /> Delete
                     </button>
                   ) : null}
@@ -335,10 +375,51 @@ export function AdminCommissionPage() {
               ))}
             </div>
 
+            <div style={{ marginTop: '1rem' }}>
+              <ChainedSecurityVerify
+                title="Commission Update Authorization"
+                hasTpin={hasTpin}
+                tpin={commTpin}
+                onTpinChange={setCommTpin}
+                otp={commOtp}
+                onOtpChange={setCommOtp}
+                onSendOtp={(pin) => sendOtp('COMMISSION_UPDATE', 'SMS', pin)}
+              />
+            </div>
+
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setShowModal(false)}>Cancel</button>
               <button type="submit" className="btn btn-primary" disabled={saving}>
                 {saving ? 'Saving…' : 'Save Commission Profile'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {deleteTarget ? (
+        <Modal
+          title={`Delete Profile: ${deleteTarget.name}`}
+          onClose={() => setDeleteTarget(null)}
+          maxWidth={430}
+        >
+          <form onSubmit={handleConfirmDelete}>
+            <p style={{ marginTop: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              Authorize deleting commission profile <strong>{deleteTarget.name}</strong>.
+            </p>
+            <ChainedSecurityVerify
+              title="Commission Delete Authorization"
+              hasTpin={hasTpin}
+              tpin={commTpin}
+              onTpinChange={setCommTpin}
+              otp={commOtp}
+              onOtpChange={setCommOtp}
+              onSendOtp={(pin) => sendOtp('COMMISSION_UPDATE', 'SMS', pin)}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setDeleteTarget(null)}>Cancel</button>
+              <button type="submit" className="btn btn-danger" disabled={saving}>
+                {saving ? 'Deleting…' : 'Confirm Delete'}
               </button>
             </div>
           </form>

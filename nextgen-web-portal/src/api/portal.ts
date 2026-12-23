@@ -325,10 +325,10 @@ export function setTpin(currentPassword: string, tpin: string) {
   })
 }
 
-export function sendOtp(purpose = 'TRANSACTION', channel = 'SMS') {
+export function sendOtp(purpose = 'TRANSACTION', channel = 'SMS', tpin?: string) {
   return apiRequest<OtpSendResult>('/v1/security/otp/send', {
     method: 'POST',
-    body: JSON.stringify({ purpose, channel }),
+    body: JSON.stringify({ purpose, channel, tpin: tpin || undefined }),
   })
 }
 
@@ -459,6 +459,16 @@ export function adminTopupWallet(payload: {
   })
 }
 
+export function assignDistributorCommissionProfile(
+  userId: string,
+  payload: { commissionProfileId: string | null; tpin?: string; otp?: string },
+) {
+  return apiRequest<UserSummary>(`/v1/users/${userId}/commission-profile`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function listCommissionProfiles() {
   return apiRequest<CommissionProfile[]>('/v1/commission/profiles')
 }
@@ -469,6 +479,8 @@ export function createCommissionProfile(payload: {
   profileType?: string
   rules: CommissionRule[]
   isDefault: boolean
+  tpin?: string
+  otp?: string
 }) {
   return apiRequest<CommissionProfile>('/v1/commission/profiles', {
     method: 'POST',
@@ -484,6 +496,8 @@ export function updateCommissionProfile(
     profileType?: string
     rules: CommissionRule[]
     isDefault: boolean
+    tpin?: string
+    otp?: string
   },
 ) {
   return apiRequest<CommissionProfile>(`/v1/commission/profiles/${id}`, {
@@ -492,8 +506,12 @@ export function updateCommissionProfile(
   })
 }
 
-export function deleteCommissionProfile(id: string) {
-  return apiRequest<void>(`/v1/commission/profiles/${id}`, { method: 'DELETE' })
+export function deleteCommissionProfile(id: string, tpin?: string, otp?: string) {
+  const q = new URLSearchParams()
+  if (tpin) q.set('tpin', tpin)
+  if (otp) q.set('otp', otp)
+  const qs = q.toString() ? `?${q.toString()}` : ''
+  return apiRequest<void>(`/v1/commission/profiles/${id}${qs}`, { method: 'DELETE' })
 }
 
 export function updateTenantBranding(

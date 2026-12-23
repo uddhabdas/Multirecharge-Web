@@ -5,11 +5,12 @@ import {
   deleteCommissionProfile,
   listCommissionProfiles,
   listTenants,
+  sendSecurityOtp,
   updateCommissionProfile,
 } from '../api/admin'
 import {
   ActionMenu,
-  ConfirmModal,
+  ChainedSecurityVerify,
   inr,
   Modal,
   SkeletonList,
@@ -50,6 +51,8 @@ export function CommissionPage() {
   const [description, setDescription] = useState('')
   const [rules, setRules] = useState<SlabDraft[]>([DEFAULT_SLAB])
   const [isDefault, setIsDefault] = useState(false)
+  const [commTpin, setCommTpin] = useState('')
+  const [commOtp, setCommOtp] = useState('')
   const [saving, setSaving] = useState(false)
 
   const [deleteTarget, setDeleteTarget] = useState<CommissionProfile | null>(null)
@@ -97,6 +100,8 @@ export function CommissionPage() {
     setDescription('')
     setRules([DEFAULT_SLAB])
     setIsDefault(false)
+    setCommTpin('')
+    setCommOtp('')
     setShowModal(true)
   }
 
@@ -117,6 +122,8 @@ export function CommissionPage() {
         : [DEFAULT_SLAB],
     )
     setIsDefault(Boolean(p.isDefault))
+    setCommTpin('')
+    setCommOtp('')
     setShowModal(true)
   }
 
@@ -135,6 +142,10 @@ export function CommissionPage() {
       distributorPercent: Number(r.distributorPercent) || 0,
     }))
     try {
+      const sec = {
+        tpin: commTpin.trim() || undefined,
+        otp: commOtp.trim(),
+      }
       if (editing) {
         await updateCommissionProfile(editing.id, {
           name,
@@ -142,6 +153,7 @@ export function CommissionPage() {
           profileType: 'RETAILER',
           rules: formattedRules,
           isDefault,
+          ...sec,
         })
         showToast(`Updated "${name}"`, 'success')
       } else {
@@ -152,10 +164,13 @@ export function CommissionPage() {
           profileType: 'RETAILER',
           rules: formattedRules,
           isDefault,
+          ...sec,
         })
         showToast(`Created "${name}"`, 'success')
       }
       setShowModal(false)
+      setCommTpin('')
+      setCommOtp('')
       await loadProfiles(selectedTenant)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Save failed')
@@ -164,13 +179,16 @@ export function CommissionPage() {
     }
   }
 
-  async function confirmDelete() {
+  async function confirmDelete(e: FormEvent) {
+    e.preventDefault()
     if (!deleteTarget) return
     setSaving(true)
     try {
-      await deleteCommissionProfile(deleteTarget.id)
+      await deleteCommissionProfile(deleteTarget.id, commTpin.trim() || undefined, commOtp.trim())
       showToast(`Deleted "${deleteTarget.name}"`, 'info')
       setDeleteTarget(null)
+      setCommTpin('')
+      setCommOtp('')
       await loadProfiles(selectedTenant)
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Delete failed', 'error')
@@ -533,6 +551,16 @@ export function CommissionPage() {
                   Set as tenant default profile
                 </label>
               </div>
+              <div className="form-field full">
+                <ChainedSecurityVerify
+                  title="Commission Update Verification"
+                  tpin={commTpin}
+                  onTpinChange={setCommTpin}
+                  otp={commOtp}
+                  onOtpChange={setCommOtp}
+                  onSendOtp={(pin) => sendSecurityOtp('COMMISSION_UPDATE', 'SMS', pin)}
+                />
+              </div>
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setShowModal(false)}>
@@ -548,19 +576,28 @@ export function CommissionPage() {
       ) : null}
 
       {deleteTarget ? (
-        <ConfirmModal
-          title="Delete Commission Profile?"
-          message="This will permanently remove the commission profile."
-          rows={[
-            { label: 'Profile Name', value: deleteTarget.name },
-            { label: 'Tenant', value: deleteTarget.tenantId },
-          ]}
-          confirmLabel="Delete Profile"
-          confirmTone="danger"
-          busy={saving}
-          onConfirm={() => void confirmDelete()}
-          onClose={() => setDeleteTarget(null)}
-        />
+        <Modal title="Delete Commission Profile?" onClose={() => setDeleteTarget(null)} maxWidth={440}>
+          <form onSubmit={confirmDelete}>
+            <div className="confirm-summary" style={{ marginBottom: '0.8rem' }}>
+              <div className="confirm-row"><span>Profile Name</span><strong>{deleteTarget.name}</strong></div>
+              <div className="confirm-row"><span>Tenant</span><strong>{deleteTarget.tenantId}</strong></div>
+            </div>
+            <ChainedSecurityVerify
+              title="Delete Authorization"
+              tpin={commTpin}
+              onTpinChange={setCommTpin}
+              otp={commOtp}
+              onOtpChange={setCommOtp}
+              onSendOtp={(pin) => sendSecurityOtp('COMMISSION_UPDATE', 'SMS', pin)}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setDeleteTarget(null)}>Cancel</button>
+              <button type="submit" className="btn btn-danger" disabled={saving}>
+                {saving ? 'Deleting…' : 'Delete Profile'}
+              </button>
+            </div>
+          </form>
+        </Modal>
       ) : null}
     </div>
   )

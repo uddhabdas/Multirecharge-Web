@@ -11,6 +11,7 @@ import {
 } from '../api/admin'
 import {
   ActionMenu,
+  ChainedSecurityVerify,
   ConfirmModal,
   inr,
   Modal,
@@ -59,7 +60,6 @@ export function UsersPage() {
   const [topupRef, setTopupRef] = useState('')
   const [topupTpin, setTopupTpin] = useState('')
   const [topupOtp, setTopupOtp] = useState('')
-  const [topupOtpHint, setTopupOtpHint] = useState<string | null>(null)
   const [confirmTopup, setConfirmTopup] = useState(false)
 
   const [resetTarget, setResetTarget] = useState<UserSummary | null>(null)
@@ -136,19 +136,6 @@ export function UsersPage() {
     }
   }
 
-  async function handleSendTopupOtp() {
-    try {
-      const res = await sendSecurityOtp('CREDIT_GRANT', 'SMS')
-      setTopupOtpHint(
-        res.devOtp
-          ? `OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
-          : `OTP sent to ${res.maskedTarget}. Valid ${Math.round(res.expiresInSeconds / 60)} min.`,
-      )
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Failed to send OTP', 'error')
-    }
-  }
-
   async function executeTopup() {
     if (!topupUser) return
     setSaving(true)
@@ -176,7 +163,6 @@ export function UsersPage() {
       setTopupRef('')
       setTopupTpin('')
       setTopupOtp('')
-      setTopupOtpHint(null)
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Wallet top-up failed', 'error')
     } finally {
@@ -570,44 +556,14 @@ export function UsersPage() {
                 />
               </div>
               <div className="form-field full">
-                <div className="security-verify-box" style={{ marginBottom: 0 }}>
-                  <div className="security-verify-header">
-                    <span className="security-verify-title">Security Verification</span>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendTopupOtp()}>
-                      Send OTP
-                    </button>
-                  </div>
-                  <div className="form-field" style={{ marginBottom: '0.65rem' }}>
-                    <label>Transaction PIN (T-PIN)</label>
-                    <input
-                      className="input"
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={6}
-                      value={topupTpin}
-                      onChange={(e) => setTopupTpin(e.target.value)}
-                      placeholder="Enter T-PIN if enabled on your account"
-                    />
-                  </div>
-                  {topupOtpHint ? (
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
-                      {topupOtpHint}
-                    </div>
-                  ) : null}
-                  <div className="form-field">
-                    <label>Verification OTP</label>
-                    <input
-                      className="input"
-                      required
-                      inputMode="numeric"
-                      minLength={6}
-                      maxLength={6}
-                      value={topupOtp}
-                      onChange={(e) => setTopupOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="Enter 6-digit OTP"
-                    />
-                  </div>
-                </div>
+                <ChainedSecurityVerify
+                  title="Security Verification"
+                  tpin={topupTpin}
+                  onTpinChange={setTopupTpin}
+                  otp={topupOtp}
+                  onOtpChange={setTopupOtp}
+                  onSendOtp={(pin) => sendSecurityOtp('CREDIT_GRANT', 'SMS', pin)}
+                />
               </div>
             </div>
             <div className="modal-actions">

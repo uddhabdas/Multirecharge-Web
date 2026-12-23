@@ -292,14 +292,19 @@ export function ServicesPage() {
 
   async function handleSendOtp() {
     setError(null)
+    if (hasTpin && tpin.trim().length < 4) {
+      setError('Enter your 4–6 digit T-PIN first to send verification OTP.')
+      return
+    }
     try {
-      const res = await sendOtp('TRANSACTION', 'SMS')
+      const res = await sendOtp('TRANSACTION', 'SMS', hasTpin ? tpin.trim() : undefined)
       setOtpHint(
         res.devOtp
-          ? `OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
+          ? `T-PIN verified. OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
           : `OTP sent to ${res.maskedTarget}. Valid for ${Math.round(res.expiresInSeconds / 60)} min.`,
       )
     } catch (e) {
+      setOtpHint(null)
       setError(e instanceof Error ? e.message : 'Failed to send OTP')
     }
   }
@@ -737,23 +742,38 @@ export function ServicesPage() {
           ) : null}
 
           {otpRequired ? (
-            <div className="panel" style={{ background: 'var(--surface-secondary)', padding: '0.85rem', marginBottom: '0.9rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <strong>OTP Verification Required</strong>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendOtp()}>
-                  Send OTP
+            <div className="security-verify-box">
+              <div className="security-verify-header">
+                <span className="security-verify-title">
+                  <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
+                  Transaction Verification Required
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={hasTpin && tpin.trim().length < 4}
+                  onClick={() => void handleSendOtp()}
+                >
+                  {hasTpin ? 'Verify T-PIN & Send OTP' : 'Send OTP'}
                 </button>
               </div>
-              {otpHint ? <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 8 }}>{otpHint}</div> : null}
-              <input
-                className="input"
-                required
-                inputMode="numeric"
-                maxLength={6}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                placeholder="Enter 6-digit OTP"
-              />
+              {otpHint ? <div className="helper-inline-ok" style={{ marginBottom: 8 }}>{otpHint}</div> : null}
+              {otpHint || !hasTpin ? (
+                <input
+                  className="input"
+                  required
+                  inputMode="numeric"
+                  minLength={6}
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter 6-digit OTP"
+                />
+              ) : (
+                <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                  Enter your T-PIN above first, then click &quot;Verify T-PIN &amp; Send OTP&quot;.
+                </div>
+              )}
             </div>
           ) : null}
 

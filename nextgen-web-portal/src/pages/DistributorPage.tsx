@@ -5,7 +5,6 @@ import {
   KeyRound,
   Search,
   Send,
-  ShieldCheck,
   UserCheck,
   UserPlus,
   Users,
@@ -14,8 +13,10 @@ import {
 } from 'lucide-react'
 import {
   approveFundRequest,
+  assignRetailerCommissionProfile,
   createRetailer,
   fetchTpinStatus,
+  listCommissionProfiles,
   listFundRequests,
   listRetailers,
   rejectFundRequest,
@@ -23,11 +24,12 @@ import {
   transferToRetailer,
   updateRetailerStatus,
 } from '../api/portal'
-import { inr, Modal, StatCard, StatusBadge } from '../components'
-import type { FundRequestItem, RetailerItem } from '../types/api'
+import { ChainedSecurityVerify, inr, Modal, StatCard, StatusBadge } from '../components'
+import type { CommissionProfile, FundRequestItem, RetailerItem } from '../types/api'
 
 export function DistributorPage() {
   const [retailers, setRetailers] = useState<RetailerItem[]>([])
+  const [profiles, setProfiles] = useState<CommissionProfile[]>([])
   const [fundRequests, setFundRequests] = useState<FundRequestItem[]>([])
   const [tab, setTab] = useState<'retailers' | 'requests'>('retailers')
   const [search, setSearch] = useState('')
@@ -49,7 +51,6 @@ export function DistributorPage() {
   const [approveTarget, setApproveTarget] = useState<FundRequestItem | null>(null)
   const [approveTpin, setApproveTpin] = useState('')
   const [approveOtp, setApproveOtp] = useState('')
-  const [creditOtpHint, setCreditOtpHint] = useState<string | null>(null)
   const [unlockedCreds, setUnlockedCreds] = useState<{
     shopName: string
     temporaryPassword: string
@@ -61,14 +62,16 @@ export function DistributorPage() {
   async function load() {
     setError(null)
     try {
-      const [rPage, frPage, tpinSt] = await Promise.all([
+      const [rPage, frPage, tpinSt, profList] = await Promise.all([
         listRetailers(),
         listFundRequests('PENDING'),
         fetchTpinStatus().catch(() => ({ hasTpin: false })),
+        listCommissionProfiles().catch(() => []),
       ])
       setRetailers(rPage.content)
       setFundRequests(frPage.content)
       setHasTpin(tpinSt.hasTpin)
+      setProfiles(profList)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load distributor data')
     }
@@ -107,17 +110,14 @@ export function DistributorPage() {
     }
   }
 
-  async function handleSendCreditOtp() {
+  async function handleAssignProfile(retailerId: string, profileId: string) {
     setError(null)
     try {
-      const res = await sendOtp('CREDIT_GRANT', 'SMS')
-      setCreditOtpHint(
-        res.devOtp
-          ? `OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
-          : `OTP sent to ${res.maskedTarget}. Valid ${Math.round(res.expiresInSeconds / 60)} min.`,
-      )
+      await assignRetailerCommissionProfile(retailerId, profileId || null)
+      setNotice('Retailer commission slab updated.')
+      await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to send OTP')
+      setError(e instanceof Error ? e.message : 'Failed to update retailer commission slab')
     }
   }
 
@@ -138,7 +138,6 @@ export function DistributorPage() {
       setTransferTarget(null)
       setTransferTpin('')
       setTransferOtp('')
-      setCreditOtpHint(null)
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Wallet transfer failed')
@@ -180,7 +179,6 @@ export function DistributorPage() {
       setApproveTarget(null)
       setApproveTpin('')
       setApproveOtp('')
-      setCreditOtpHint(null)
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Approval failed')
@@ -296,6 +294,7 @@ export function DistributorPage() {
                 <tr>
                   <th>Retailer</th>
                   <th>City / Mobile</th>
+                  <th>Commission Slab</th>
                   <th>Available Balance</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -304,7 +303,7 @@ export function DistributorPage() {
               <tbody>
                 {filteredRetailers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} style={{ color: 'var(--text-secondary)' }}>
+                    <td colSpan={6} style={{ color: 'var(--text-secondary)' }}>
                       No retailers onboarded yet.
                     </td>
                   </tr>
@@ -332,6 +331,19 @@ export function DistributorPage() {
                         <td style={{ color: 'var(--text-secondary)' }}>
                           {r.shopCity || '—'} · {r.contactMobile || '—'}
                         </td>
+                        <td>
+                          <select
+                            className="select"
+                            style={{ minWidth: 150, padding: '0.35rem 0.5rem' }}
+                            value={r.commissionProfileId || ''}
+                            onChange={(e) => void handleAssignProfile(r.id, e.target.value)}
+                          >
+                            <option value="">Inherit Distributor / Default</option>
+                            {profiles.map((p) => (
+                              <option key={p.id} value={p.id}>{p.name}</option>
+                            ))}
+                          </select>
+                        </td>
                         <td><strong>{inr(r.availableBalance)}</strong></td>
                         <td><StatusBadge status={r.status} /></td>
                         <td>
@@ -339,7 +351,11 @@ export function DistributorPage() {
                             <button
                               type="button"
                               className="btn btn-gold btn-sm"
-                              onClick={() => setTransferTarget(r)}
+                              onClick={() => {
+                                setTransferTarget(r)
+                                setTransferTpin('')
+                                setTransferOtp('')
+                              }}
                             >
                               <Send size={13} />
                               Send Balance
@@ -402,7 +418,6 @@ export function DistributorPage() {
                               setApproveTarget(f)
                               setApproveTpin('')
                               setApproveOtp('')
-                              setCreditOtpHint(null)
                             }}
                           >
                             <CheckCircle2 size={13} />
@@ -526,50 +541,16 @@ export function DistributorPage() {
                 onChange={(e) => setTransferAmount(e.target.value)}
               />
             </div>
-            <div className="security-verify-box" style={{ marginTop: '0.8rem' }}>
-              <div className="security-verify-header">
-                <span className="security-verify-title">
-                  <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
-                  Transfer Authorization
-                </span>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendCreditOtp()}>
-                  Send OTP
-                </button>
-              </div>
-              {hasTpin ? (
-                <div className="form-field" style={{ marginBottom: '0.65rem' }}>
-                  <label>Transaction PIN (T-PIN)</label>
-                  <input
-                    className="input"
-                    required
-                    type="password"
-                    inputMode="numeric"
-                    minLength={4}
-                    maxLength={6}
-                    value={transferTpin}
-                    onChange={(e) => setTransferTpin(e.target.value)}
-                    placeholder="Enter 4–6 digit T-PIN"
-                  />
-                </div>
-              ) : null}
-              {creditOtpHint ? (
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
-                  {creditOtpHint}
-                </div>
-              ) : null}
-              <div className="form-field">
-                <label>Verification OTP</label>
-                <input
-                  className="input"
-                  required
-                  inputMode="numeric"
-                  minLength={6}
-                  maxLength={6}
-                  value={transferOtp}
-                  onChange={(e) => setTransferOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Enter 6-digit OTP"
-                />
-              </div>
+            <div style={{ marginTop: '0.8rem' }}>
+              <ChainedSecurityVerify
+                title="Transfer Authorization"
+                hasTpin={hasTpin}
+                tpin={transferTpin}
+                onTpinChange={setTransferTpin}
+                otp={transferOtp}
+                onOtpChange={setTransferOtp}
+                onSendOtp={(pin) => sendOtp('CREDIT_GRANT', 'SMS', pin)}
+              />
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setTransferTarget(null)}>
@@ -591,51 +572,15 @@ export function DistributorPage() {
           maxWidth={430}
         >
           <form onSubmit={handleApproveSubmit}>
-            <div className="security-verify-box">
-              <div className="security-verify-header">
-                <span className="security-verify-title">
-                  <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
-                  Credit Authorization
-                </span>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendCreditOtp()}>
-                  Send OTP
-                </button>
-              </div>
-              {hasTpin ? (
-                <div className="form-field" style={{ marginBottom: '0.65rem' }}>
-                  <label>Transaction PIN (T-PIN)</label>
-                  <input
-                    className="input"
-                    required
-                    type="password"
-                    inputMode="numeric"
-                    minLength={4}
-                    maxLength={6}
-                    value={approveTpin}
-                    onChange={(e) => setApproveTpin(e.target.value)}
-                    placeholder="Enter 4–6 digit T-PIN"
-                  />
-                </div>
-              ) : null}
-              {creditOtpHint ? (
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
-                  {creditOtpHint}
-                </div>
-              ) : null}
-              <div className="form-field">
-                <label>Verification OTP</label>
-                <input
-                  className="input"
-                  required
-                  inputMode="numeric"
-                  minLength={6}
-                  maxLength={6}
-                  value={approveOtp}
-                  onChange={(e) => setApproveOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Enter 6-digit OTP"
-                />
-              </div>
-            </div>
+            <ChainedSecurityVerify
+              title="Credit Authorization"
+              hasTpin={hasTpin}
+              tpin={approveTpin}
+              onTpinChange={setApproveTpin}
+              otp={approveOtp}
+              onOtpChange={setApproveOtp}
+              onSendOtp={(pin) => sendOtp('CREDIT_GRANT', 'SMS', pin)}
+            />
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setApproveTarget(null)}>
                 Cancel

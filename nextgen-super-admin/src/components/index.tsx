@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { ChevronLeft, ChevronRight, MoreVertical, X } from 'lucide-react'
+import { CheckCircle2, ChevronLeft, ChevronRight, MoreVertical, ShieldCheck, X } from 'lucide-react'
 
 export function NextGenLogo({ size = 38 }: { size?: number }) {
   return (
@@ -384,4 +384,137 @@ export function shortDate(iso?: string | null): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
   return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+}
+
+export function ChainedSecurityVerify({
+  title = 'Security Verification',
+  hasTpin = false,
+  tpin,
+  onTpinChange,
+  otp,
+  onOtpChange,
+  onSendOtp,
+}: {
+  title?: string
+  hasTpin?: boolean
+  tpin: string
+  onTpinChange: (v: string) => void
+  otp: string
+  onOtpChange: (v: string) => void
+  onSendOtp: (tpinValue?: string) => Promise<{ maskedTarget: string; expiresInSeconds: number; devOtp?: string | null }>
+}) {
+  const [sending, setSending] = useState(false)
+  const [otpSent, setOtpSent] = useState(false)
+  const [hint, setHint] = useState<string | null>(null)
+  const [stepError, setStepError] = useState<string | null>(null)
+
+  async function handleRequestOtp() {
+    setStepError(null)
+    if (hasTpin && tpin.trim().length < 4) {
+      setStepError('Enter your 4–6 digit T-PIN first to send OTP.')
+      return
+    }
+    setSending(true)
+    try {
+      const res = await onSendOtp(tpin.trim() || undefined)
+      setOtpSent(true)
+      setHint(
+        res.devOtp
+          ? `Verified. OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
+          : `Verified. OTP sent to ${res.maskedTarget} (valid ${Math.round(res.expiresInSeconds / 60)} min).`,
+      )
+    } catch (e) {
+      setOtpSent(false)
+      setHint(null)
+      setStepError(e instanceof Error ? e.message : 'Verification failed')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <div className="security-verify-box">
+      <div className="security-verify-header">
+        <span className="security-verify-title">
+          <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
+          {title}
+        </span>
+        {otpSent ? (
+          <span className="badge badge-ok">
+            <CheckCircle2 size={11} style={{ marginRight: 3 }} />
+            OTP Sent
+          </span>
+        ) : null}
+      </div>
+
+      <div className="form-field" style={{ marginBottom: '0.65rem' }}>
+        <label>{hasTpin ? 'Step 1: Transaction PIN (T-PIN)' : 'Transaction PIN (if configured on account)'}</label>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <input
+            className="input"
+            type="password"
+            inputMode="numeric"
+            maxLength={6}
+            required={hasTpin}
+            style={{ flex: 1, minWidth: 140 }}
+            value={tpin}
+            onChange={(e) => {
+              onTpinChange(e.target.value.replace(/\D/g, '').slice(0, 6))
+              if (otpSent) {
+                setOtpSent(false)
+                setHint(null)
+                onOtpChange('')
+              }
+            }}
+            placeholder={hasTpin ? 'Enter 4–6 digit T-PIN' : 'Optional unless T-PIN set'}
+          />
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={sending || (hasTpin && tpin.trim().length < 4)}
+            onClick={() => void handleRequestOtp()}
+          >
+            {sending ? 'Verifying…' : otpSent ? 'Resend OTP' : hasTpin ? 'Verify T-PIN & Send OTP' : 'Send OTP'}
+          </button>
+        </div>
+      </div>
+
+      {stepError ? <div className="error-box" style={{ marginBottom: '0.65rem' }}>{stepError}</div> : null}
+      {hint ? (
+        <div
+          style={{
+            marginBottom: '0.65rem',
+            fontSize: '0.78rem',
+            color: '#15803D',
+            background: '#F0FDF4',
+            border: '1px solid #BBF7D0',
+            borderRadius: 8,
+            padding: '0.42rem 0.65rem',
+          }}
+        >
+          {hint}
+        </div>
+      ) : null}
+
+      {otpSent ? (
+        <div className="form-field">
+          <label>Step 2: Verification OTP</label>
+          <input
+            className="input"
+            required
+            inputMode="numeric"
+            minLength={6}
+            maxLength={6}
+            value={otp}
+            onChange={(e) => onOtpChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            placeholder="Enter 6-digit OTP"
+          />
+        </div>
+      ) : (
+        <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+          OTP is sent only after your T-PIN (if configured) is verified.
+        </div>
+      )}
+    </div>
+  )
 }

@@ -3,7 +3,7 @@ import { CheckCircle2, Copy, KeyRound, Search, Send, ShieldCheck, Users, Wallet 
 import {
   adminTopupWallet,
   approveFundRequest,
-  assignRetailerCommissionProfile,
+  assignDistributorCommissionProfile,
   createTenantUser,
   fetchTpinStatus,
   listCommissionProfiles,
@@ -15,7 +15,7 @@ import {
   updateRetailerStatus,
   updateUserStatus,
 } from '../api/portal'
-import { inr, Modal, StatusBadge } from '../components'
+import { ChainedSecurityVerify, inr, Modal, StatusBadge } from '../components'
 import type {
   CommissionProfile,
   FundRequestItem,
@@ -51,9 +51,11 @@ export function AdminNetworkPage() {
   const [topupRef, setTopupRef] = useState('')
   const [creditTpin, setCreditTpin] = useState('')
   const [creditOtp, setCreditOtp] = useState('')
-  const [creditOtpHint, setCreditOtpHint] = useState<string | null>(null)
   const [hasTpin, setHasTpin] = useState(false)
   const [approveFrTarget, setApproveFrTarget] = useState<FundRequestItem | null>(null)
+  const [distSlabTarget, setDistSlabTarget] = useState<{ dist: UserSummary; profileId: string } | null>(null)
+  const [distSlabTpin, setDistSlabTpin] = useState('')
+  const [distSlabOtp, setDistSlabOtp] = useState('')
   const [unlockedCreds, setUnlockedCreds] = useState<{
     shopName: string
     temporaryPassword: string
@@ -89,6 +91,11 @@ export function AdminNetworkPage() {
   for (const d of distributors) {
     distNameMap.set(d.id, d.fullName || d.username)
     if (d.distributorId) distNameMap.set(d.distributorId, d.fullName || d.username)
+  }
+
+  const profileNameMap = new Map<string, string>()
+  for (const p of profiles) {
+    profileNameMap.set(p.id, p.name)
   }
 
   const filteredRetailers = retailers.filter((r) => {
@@ -130,20 +137,6 @@ export function AdminNetworkPage() {
     }
   }
 
-  async function handleSendCreditOtp() {
-    setError(null)
-    try {
-      const res = await sendOtp('CREDIT_GRANT', 'SMS')
-      setCreditOtpHint(
-        res.devOtp
-          ? `OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
-          : `OTP sent to ${res.maskedTarget}. Valid ${Math.round(res.expiresInSeconds / 60)} min.`,
-      )
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to send OTP')
-    }
-  }
-
   async function handleTopup(e: FormEvent) {
     e.preventDefault()
     if (!topupTarget) return
@@ -164,7 +157,6 @@ export function AdminNetworkPage() {
       setTopupRef('')
       setCreditTpin('')
       setCreditOtp('')
-      setCreditOtpHint(null)
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Wallet top-up failed')
@@ -188,10 +180,32 @@ export function AdminNetworkPage() {
       setApproveFrTarget(null)
       setCreditTpin('')
       setCreditOtp('')
-      setCreditOtpHint(null)
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Fund request approval failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleAssignDistributorSlab(e: FormEvent) {
+    e.preventDefault()
+    if (!distSlabTarget) return
+    setSaving(true)
+    setError(null)
+    try {
+      await assignDistributorCommissionProfile(distSlabTarget.dist.id, {
+        commissionProfileId: distSlabTarget.profileId || null,
+        tpin: hasTpin && distSlabTpin.trim() ? distSlabTpin.trim() : undefined,
+        otp: distSlabOtp.trim(),
+      })
+      setNotice(`Commission slab updated for Distributor ${distSlabTarget.dist.fullName}.`)
+      setDistSlabTarget(null)
+      setDistSlabTpin('')
+      setDistSlabOtp('')
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to update distributor commission slab')
     } finally {
       setSaving(false)
     }
@@ -212,16 +226,6 @@ export function AdminNetworkPage() {
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Status update failed')
-    }
-  }
-
-  async function handleAssignProfile(retailerId: string, profileId: string) {
-    try {
-      await assignRetailerCommissionProfile(retailerId, profileId || null)
-      setNotice('Commission profile assigned.')
-      await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to assign commission profile')
     }
   }
 
@@ -353,17 +357,11 @@ export function AdminNetworkPage() {
                         )}
                       </td>
                       <td>
-                        <select
-                          className="select"
-                          style={{ minWidth: 150, padding: '0.35rem 0.5rem' }}
-                          value={r.commissionProfileId || ''}
-                          onChange={(e) => void handleAssignProfile(r.id, e.target.value)}
-                        >
-                          <option value="">Tenant Default</option>
-                          {profiles.map((p) => (
-                            <option key={p.id} value={p.id}>{p.name}</option>
-                          ))}
-                        </select>
+                        <span className="badge badge-info">
+                          {r.commissionProfileId
+                            ? profileNameMap.get(r.commissionProfileId) || 'Custom Slab'
+                            : 'Distributor / Default'}
+                        </span>
                       </td>
                       <td><strong>{inr(r.availableBalance)}</strong></td>
                       <td><StatusBadge status={r.status} /></td>
@@ -401,6 +399,7 @@ export function AdminNetworkPage() {
                 <tr>
                   <th>Name / Username</th>
                   <th>Contact</th>
+                  <th>Commission Slab</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -408,7 +407,7 @@ export function AdminNetworkPage() {
               <tbody>
                 {distributors.length === 0 ? (
                   <tr>
-                    <td colSpan={4} style={{ color: 'var(--text-secondary)' }}>No distributors onboarded yet.</td>
+                    <td colSpan={5} style={{ color: 'var(--text-secondary)' }}>No distributors onboarded yet.</td>
                   </tr>
                 ) : (
                   distributors.map((d) => (
@@ -420,19 +419,38 @@ export function AdminNetworkPage() {
                       <td style={{ color: 'var(--text-secondary)' }}>
                         {d.mobile || '—'} · {d.email || '—'}
                       </td>
+                      <td>
+                        <select
+                          className="select"
+                          style={{ minWidth: 155, padding: '0.35rem 0.5rem' }}
+                          value={d.commissionProfileId || ''}
+                          onChange={(e) => {
+                            setDistSlabTarget({ dist: d, profileId: e.target.value })
+                            setDistSlabTpin('')
+                            setDistSlabOtp('')
+                          }}
+                        >
+                          <option value="">Default Commission</option>
+                          {profiles.map((p) => (
+                            <option key={p.id} value={p.id}>{p.name}</option>
+                          ))}
+                        </select>
+                      </td>
                       <td><StatusBadge status={d.status} /></td>
                       <td>
                         <div style={{ display: 'flex', gap: '0.45rem' }}>
                           <button
                             type="button"
                             className="btn btn-gold btn-sm"
-                            onClick={() =>
+                            onClick={() => {
                               setTopupTarget({
                                 ownerType: 'DISTRIBUTOR',
                                 ownerId: d.distributorId || d.id,
                                 label: d.fullName,
                               })
-                            }
+                              setCreditTpin('')
+                              setCreditOtp('')
+                            }}
                           >
                             <Send size={13} />
                             Load Wallet
@@ -489,7 +507,6 @@ export function AdminNetworkPage() {
                               setApproveFrTarget(f)
                               setCreditTpin('')
                               setCreditOtp('')
-                              setCreditOtpHint(null)
                             }}
                           >
                             Approve &amp; Credit
@@ -566,50 +583,16 @@ export function AdminNetworkPage() {
               <label>UTR / Bank Reference (Optional)</label>
               <input className="input" value={topupRef} onChange={(e) => setTopupRef(e.target.value)} placeholder="NEFT / IMPS ref" />
             </div>
-            <div className="security-verify-box" style={{ marginTop: '0.8rem' }}>
-              <div className="security-verify-header">
-                <span className="security-verify-title">
-                  <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
-                  Security Authorization
-                </span>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendCreditOtp()}>
-                  Send OTP
-                </button>
-              </div>
-              {hasTpin ? (
-                <div className="form-field" style={{ marginBottom: '0.65rem' }}>
-                  <label>Transaction PIN (T-PIN)</label>
-                  <input
-                    className="input"
-                    required
-                    type="password"
-                    inputMode="numeric"
-                    minLength={4}
-                    maxLength={6}
-                    value={creditTpin}
-                    onChange={(e) => setCreditTpin(e.target.value)}
-                    placeholder="Enter 4–6 digit T-PIN"
-                  />
-                </div>
-              ) : null}
-              {creditOtpHint ? (
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
-                  {creditOtpHint}
-                </div>
-              ) : null}
-              <div className="form-field">
-                <label>Verification OTP</label>
-                <input
-                  className="input"
-                  required
-                  inputMode="numeric"
-                  minLength={6}
-                  maxLength={6}
-                  value={creditOtp}
-                  onChange={(e) => setCreditOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Enter 6-digit OTP"
-                />
-              </div>
+            <div style={{ marginTop: '0.8rem' }}>
+              <ChainedSecurityVerify
+                title="Credit Authorization"
+                hasTpin={hasTpin}
+                tpin={creditTpin}
+                onTpinChange={setCreditTpin}
+                otp={creditOtp}
+                onOtpChange={setCreditOtp}
+                onSendOtp={(pin) => sendOtp('CREDIT_GRANT', 'SMS', pin)}
+              />
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setTopupTarget(null)}>Cancel</button>
@@ -622,59 +605,58 @@ export function AdminNetworkPage() {
       {approveFrTarget ? (
         <Modal title={`Approve Fund Request: ${inr(approveFrTarget.amount)}`} onClose={() => setApproveFrTarget(null)} maxWidth={430}>
           <form onSubmit={handleApproveFundRequestSubmit}>
-            <p style={{ marginTop: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-              Enter your Credit Grant OTP{hasTpin ? ' & T-PIN' : ''} to release balance to this requester.
-            </p>
-            <div className="security-verify-box" style={{ marginTop: '0.8rem' }}>
-              <div className="security-verify-header">
-                <span className="security-verify-title">
-                  <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
-                  Security Authorization
-                </span>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendCreditOtp()}>
-                  Send OTP
-                </button>
-              </div>
-              {hasTpin ? (
-                <div className="form-field" style={{ marginBottom: '0.65rem' }}>
-                  <label>Transaction PIN (T-PIN)</label>
-                  <input
-                    className="input"
-                    required
-                    type="password"
-                    inputMode="numeric"
-                    minLength={4}
-                    maxLength={6}
-                    value={creditTpin}
-                    onChange={(e) => setCreditTpin(e.target.value)}
-                    placeholder="Enter 4–6 digit T-PIN"
-                  />
-                </div>
-              ) : null}
-              {creditOtpHint ? (
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
-                  {creditOtpHint}
-                </div>
-              ) : null}
-              <div className="form-field">
-                <label>Verification OTP</label>
-                <input
-                  className="input"
-                  required
-                  inputMode="numeric"
-                  minLength={6}
-                  maxLength={6}
-                  value={creditOtp}
-                  onChange={(e) => setCreditOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Enter 6-digit OTP"
-                />
-              </div>
-            </div>
+            <ChainedSecurityVerify
+              title="Credit Authorization"
+              hasTpin={hasTpin}
+              tpin={creditTpin}
+              onTpinChange={setCreditTpin}
+              otp={creditOtp}
+              onOtpChange={setCreditOtp}
+              onSendOtp={(pin) => sendOtp('CREDIT_GRANT', 'SMS', pin)}
+            />
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setApproveFrTarget(null)}>Cancel</button>
               <button type="submit" className="btn btn-primary" disabled={saving}>
                 <CheckCircle2 size={15} />
                 {saving ? 'Approving…' : 'Approve & Credit'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {distSlabTarget ? (
+        <Modal
+          title={`Assign Commission: ${distSlabTarget.dist.fullName}`}
+          onClose={() => setDistSlabTarget(null)}
+          maxWidth={430}
+        >
+          <form onSubmit={handleAssignDistributorSlab}>
+            <p style={{ marginTop: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              Assigning{' '}
+              <strong>
+                {distSlabTarget.profileId
+                  ? profileNameMap.get(distSlabTarget.profileId) || 'Custom Slab'
+                  : 'Tenant Default Commission'}
+              </strong>{' '}
+              to Distributor <strong>@{distSlabTarget.dist.username}</strong>.
+            </p>
+            <ChainedSecurityVerify
+              title="Commission Change Authorization"
+              hasTpin={hasTpin}
+              tpin={distSlabTpin}
+              onTpinChange={setDistSlabTpin}
+              otp={distSlabOtp}
+              onOtpChange={setDistSlabOtp}
+              onSendOtp={(pin) => sendOtp('COMMISSION_UPDATE', 'SMS', pin)}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setDistSlabTarget(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                <CheckCircle2 size={15} />
+                {saving ? 'Saving…' : 'Confirm Commission Slab'}
               </button>
             </div>
           </form>
