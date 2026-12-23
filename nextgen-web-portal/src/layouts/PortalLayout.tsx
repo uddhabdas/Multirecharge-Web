@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
   ChevronDown,
   Home,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -19,10 +20,10 @@ import {
   Wallet,
   X,
 } from 'lucide-react'
-import { fetchUnreadCount } from '../api/portal'
+import { changePassword, fetchUnreadCount, setTpin } from '../api/portal'
 import { useAuth } from '../auth/AuthContext'
 import { useBranding } from '../auth/BrandingContext'
-import { NextGenLogo } from '../components'
+import { Modal, NextGenLogo } from '../components'
 
 function getGreeting() {
   const hour = new Date().getHours()
@@ -32,7 +33,7 @@ function getGreeting() {
 }
 
 export function PortalLayout() {
-  const { user, logout } = useAuth()
+  const { user, logout, clearForcedResets } = useAuth()
   const { branding } = useBranding()
   const navigate = useNavigate()
   const location = useLocation()
@@ -40,6 +41,38 @@ export function PortalLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [quickSearch, setQuickSearch] = useState('')
   const [servicesExpanded, setServicesExpanded] = useState(location.pathname.startsWith('/services'))
+
+  const [currPw, setCurrPw] = useState('')
+  const [newPw, setNewPw] = useState('')
+  const [newTpin, setNewTpin] = useState('')
+  const [resetError, setResetError] = useState<string | null>(null)
+  const [resetSaving, setResetSaving] = useState(false)
+
+  const mustResetSecurity = Boolean(user?.mustChangePassword || user?.mustChangeTpin)
+
+  async function handleForcedSecurityReset(e: FormEvent) {
+    e.preventDefault()
+    setResetError(null)
+    setResetSaving(true)
+    try {
+      let activePassword = currPw
+      if (user?.mustChangePassword) {
+        await changePassword(currPw, newPw)
+        activePassword = newPw
+      }
+      if (user?.mustChangeTpin) {
+        await setTpin(activePassword, newTpin)
+      }
+      clearForcedResets('both')
+      setCurrPw('')
+      setNewPw('')
+      setNewTpin('')
+    } catch (err) {
+      setResetError(err instanceof Error ? err.message : 'Failed to update security credentials')
+    } finally {
+      setResetSaving(false)
+    }
+  }
 
   useEffect(() => {
     fetchUnreadCount()
@@ -360,6 +393,73 @@ export function PortalLayout() {
           <span>Account</span>
         </NavLink>
       </nav>
+
+      {mustResetSecurity ? (
+        <Modal
+          title="Mandatory Security Update"
+          onClose={() => undefined}
+          maxWidth={460}
+        >
+          <p style={{ marginTop: 0, fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            Your account was unlocked with temporary credentials. You must manually set a new{' '}
+            <strong>Password</strong> and <strong>Transaction T-PIN</strong> before performing any transactions.
+          </p>
+          {resetError ? <div className="error-box">{resetError}</div> : null}
+          <form onSubmit={handleForcedSecurityReset}>
+            <div className="form-field" style={{ marginBottom: '0.8rem' }}>
+              <label>Current / Temporary Password</label>
+              <input
+                className="input"
+                type="password"
+                required
+                value={currPw}
+                onChange={(e) => setCurrPw(e.target.value)}
+                placeholder="Enter temporary password"
+              />
+            </div>
+            {user?.mustChangePassword ? (
+              <div className="form-field" style={{ marginBottom: '0.8rem' }}>
+                <label>New Password (min 8 chars)</label>
+                <input
+                  className="input"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                  placeholder="Enter new strong password"
+                />
+              </div>
+            ) : null}
+            {user?.mustChangeTpin ? (
+              <div className="form-field" style={{ marginBottom: '1rem' }}>
+                <label>New 4-6 Digit T-PIN</label>
+                <input
+                  className="input"
+                  type="password"
+                  inputMode="numeric"
+                  required
+                  minLength={4}
+                  maxLength={6}
+                  pattern="[0-9]{4,6}"
+                  value={newTpin}
+                  onChange={(e) => setNewTpin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter new numeric T-PIN"
+                />
+              </div>
+            ) : null}
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => void logout()}>
+                Sign out
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={resetSaving}>
+                <KeyRound size={15} />
+                {resetSaving ? 'Updating…' : 'Save & Continue'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
     </div>
   )
 }

@@ -5,11 +5,13 @@ import {
   listFundRequests,
   listTenants,
   rejectFundRequest,
+  sendSecurityOtp,
 } from '../api/admin'
 import {
   ActionMenu,
   ConfirmModal,
   inr,
+  Modal,
   Pagination,
   shortDate,
   SkeletonList,
@@ -36,6 +38,9 @@ export function FundRequestsPage() {
     item: FundRequestItem
   } | null>(null)
   const [notes, setNotes] = useState('')
+  const [creditTpin, setCreditTpin] = useState('')
+  const [creditOtp, setCreditOtp] = useState('')
+  const [otpHint, setOtpHint] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(
@@ -64,6 +69,19 @@ export function FundRequestsPage() {
     void load(page)
   }, [status, page])
 
+  async function handleSendOtp() {
+    try {
+      const res = await sendSecurityOtp('CREDIT_GRANT', 'SMS')
+      setOtpHint(
+        res.devOtp
+          ? `OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
+          : `OTP sent to ${res.maskedTarget}. Valid ${Math.round(res.expiresInSeconds / 60)} min.`,
+      )
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Failed to send OTP', 'error')
+    }
+  }
+
   async function executeAction() {
     if (!confirmAction) return
     setSaving(true)
@@ -71,7 +89,11 @@ export function FundRequestsPage() {
     try {
       const { type, item } = confirmAction
       if (type === 'approve') {
-        await approveFundRequest(item.id, notes.trim() || 'Approved by Super Admin')
+        await approveFundRequest(item.id, {
+          notes: notes.trim() || 'Approved by Super Admin',
+          tpin: creditTpin.trim() || undefined,
+          otp: creditOtp.trim(),
+        })
         showToast(`Approved ${inr(item.amount)} for ${item.tenantId}`, 'success')
       } else {
         await rejectFundRequest(item.id, notes.trim() || 'Rejected by Super Admin')
@@ -79,6 +101,9 @@ export function FundRequestsPage() {
       }
       setConfirmAction(null)
       setNotes('')
+      setCreditTpin('')
+      setCreditOtp('')
+      setOtpHint(null)
       await load(page)
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Action failed', 'error')
@@ -294,14 +319,71 @@ export function FundRequestsPage() {
         />
       </section>
 
-      {confirmAction ? (
+      {confirmAction && confirmAction.type === 'approve' ? (
+        <Modal title="Approve & Verify Credit Grant" onClose={() => setConfirmAction(null)} maxWidth={440}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void executeAction()
+            }}
+          >
+            <div className="receipt-rows" style={{ borderTop: 'none', paddingTop: 0, marginBottom: '0.85rem' }}>
+              <div className="receipt-row"><span>Tenant</span><strong>{confirmAction.item.tenantId}</strong></div>
+              <div className="receipt-row"><span>Requester</span><strong>{confirmAction.item.requesterOwnerType}</strong></div>
+              <div className="receipt-row"><span>Amount</span><strong>{inr(confirmAction.item.amount)}</strong></div>
+              <div className="receipt-row"><span>UTR / Reference</span><strong>{confirmAction.item.bankReference || '—'}</strong></div>
+            </div>
+            <div className="form-field" style={{ marginBottom: '0.75rem' }}>
+              <label>Review Notes</label>
+              <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </div>
+            <div className="form-field" style={{ marginBottom: '0.75rem' }}>
+              <label>Super Admin T-PIN (if set)</label>
+              <input
+                className="input"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={creditTpin}
+                onChange={(e) => setCreditTpin(e.target.value)}
+                placeholder="Optional unless T-PIN configured"
+              />
+            </div>
+            <div className="form-field" style={{ marginBottom: '0.85rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <label style={{ margin: 0 }}>Credit Grant OTP</label>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendOtp()}>
+                  Send OTP
+                </button>
+              </div>
+              {otpHint ? (
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>{otpHint}</div>
+              ) : null}
+              <input
+                className="input"
+                required
+                inputMode="numeric"
+                minLength={6}
+                maxLength={6}
+                value={creditOtp}
+                onChange={(e) => setCreditOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Enter 6-digit OTP"
+              />
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirmAction(null)}>Cancel</button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? 'Approving…' : 'Approve & Credit'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {confirmAction && confirmAction.type === 'reject' ? (
         <ConfirmModal
-          title={confirmAction.type === 'approve' ? 'Approve Fund Request?' : 'Reject Fund Request?'}
-          message={
-            confirmAction.type === 'approve'
-              ? 'Are you sure you want to approve this fund request?'
-              : 'Are you sure you want to reject this fund request?'
-          }
+          title="Reject Fund Request?"
+          message="Are you sure you want to reject this fund request?"
           rows={[
             { label: 'Tenant', value: confirmAction.item.tenantId },
             { label: 'Requester', value: confirmAction.item.requesterOwnerType },
@@ -312,8 +394,8 @@ export function FundRequestsPage() {
           notesLabel="Review Notes"
           notes={notes}
           onNotesChange={setNotes}
-          confirmLabel={confirmAction.type === 'approve' ? 'Approve' : 'Reject'}
-          confirmTone={confirmAction.type === 'approve' ? 'primary' : 'danger'}
+          confirmLabel="Reject"
+          confirmTone="danger"
           busy={saving}
           onConfirm={() => void executeAction()}
           onClose={() => setConfirmAction(null)}

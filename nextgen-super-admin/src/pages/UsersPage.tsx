@@ -6,6 +6,7 @@ import {
   listTenants,
   listUsers,
   resetUserPassword,
+  sendSecurityOtp,
   updateUserStatus,
 } from '../api/admin'
 import {
@@ -56,6 +57,9 @@ export function UsersPage() {
   const [topupUser, setTopupUser] = useState<UserSummary | null>(null)
   const [topupAmount, setTopupAmount] = useState('5000')
   const [topupRef, setTopupRef] = useState('')
+  const [topupTpin, setTopupTpin] = useState('')
+  const [topupOtp, setTopupOtp] = useState('')
+  const [topupOtpHint, setTopupOtpHint] = useState<string | null>(null)
   const [confirmTopup, setConfirmTopup] = useState(false)
 
   const [resetTarget, setResetTarget] = useState<UserSummary | null>(null)
@@ -132,6 +136,19 @@ export function UsersPage() {
     }
   }
 
+  async function handleSendTopupOtp() {
+    try {
+      const res = await sendSecurityOtp('CREDIT_GRANT', 'SMS')
+      setTopupOtpHint(
+        res.devOtp
+          ? `OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
+          : `OTP sent to ${res.maskedTarget}. Valid ${Math.round(res.expiresInSeconds / 60)} min.`,
+      )
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Failed to send OTP', 'error')
+    }
+  }
+
   async function executeTopup() {
     if (!topupUser) return
     setSaving(true)
@@ -150,11 +167,16 @@ export function UsersPage() {
         amount: Number(topupAmount),
         referenceNumber: topupRef || undefined,
         narration: `Admin topup to ${topupUser.username}`,
+        tpin: topupTpin.trim() || undefined,
+        otp: topupOtp.trim(),
       })
       showToast(`Credited ${inr(Number(topupAmount))} to ${topupUser.fullName}`, 'success')
       setConfirmTopup(false)
       setTopupUser(null)
       setTopupRef('')
+      setTopupTpin('')
+      setTopupOtp('')
+      setTopupOtpHint(null)
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Wallet top-up failed', 'error')
     } finally {
@@ -545,6 +567,41 @@ export function UsersPage() {
                   value={topupRef}
                   onChange={(e) => setTopupRef(e.target.value)}
                   placeholder="e.g. UTR123456789"
+                />
+              </div>
+              <div className="form-field full">
+                <label>Super Admin T-PIN (if set)</label>
+                <input
+                  className="input"
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={topupTpin}
+                  onChange={(e) => setTopupTpin(e.target.value)}
+                  placeholder="Optional unless T-PIN configured"
+                />
+              </div>
+              <div className="form-field full">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <label style={{ margin: 0 }}>Credit Grant OTP</label>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendTopupOtp()}>
+                    Send OTP
+                  </button>
+                </div>
+                {topupOtpHint ? (
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
+                    {topupOtpHint}
+                  </div>
+                ) : null}
+                <input
+                  className="input"
+                  required
+                  inputMode="numeric"
+                  minLength={6}
+                  maxLength={6}
+                  value={topupOtp}
+                  onChange={(e) => setTopupOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter 6-digit OTP"
                 />
               </div>
             </div>

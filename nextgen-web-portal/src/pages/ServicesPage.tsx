@@ -48,8 +48,6 @@ const BBPS_TYPES = [
   { label: 'Broadband / Internet', value: 'BBPS_INTERNET' },
 ]
 
-const QUICK_AMOUNTS = ['199', '299', '349', '499', '666', '859']
-
 export function ServicesPage() {
   const [searchParams] = useSearchParams()
   const { branding } = useBranding()
@@ -75,6 +73,7 @@ export function ServicesPage() {
 
   const [detectedCircle, setDetectedCircle] = useState('')
   const [plans, setPlans] = useState<RechargePlan[]>([])
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null)
   const [loadingPlans, setLoadingPlans] = useState(false)
   const [billInfo, setBillInfo] = useState<BillFetchResult | null>(null)
   const [fetchingBill, setFetchingBill] = useState(false)
@@ -116,6 +115,8 @@ export function ServicesPage() {
     setTab(next)
     setPreview(null)
     setPlans([])
+    setSelectedPlanId(null)
+    setAmount('')
     setBillInfo(null)
     setDetectedCircle('')
     setOtpRequired(false)
@@ -123,9 +124,26 @@ export function ServicesPage() {
     setOtpHint(null)
     setError(null)
     if (next === 'MOBILE') setOperatorId('JIO')
-    else if (next === 'DTH') setOperatorId('TATA_PLAY')
+    else if (next === 'DTH') {
+      setOperatorId('TATA_PLAY')
+      void loadPlansFor('TATA_PLAY', 'ALL', 'RECHARGE_DTH')
+    }
     else if (next === 'BBPS') setOperatorId('BESCOM')
     else setOperatorId('IMPS')
+  }
+
+  async function loadPlansFor(op: string, circle: string, type: string) {
+    setLoadingPlans(true)
+    setSelectedPlanId(null)
+    setAmount('')
+    try {
+      const res = await fetchPlans(op, circle || 'ALL', type)
+      setPlans(res)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load plans')
+    } finally {
+      setLoadingPlans(false)
+    }
   }
 
   async function handleDetectOperator(numOverride?: string) {
@@ -139,22 +157,15 @@ export function ServicesPage() {
       const res = await detectOperator(mobile.slice(-10))
       setOperatorId(res.operatorId)
       setDetectedCircle(res.circle)
+      await loadPlansFor(res.operatorId, res.circle || 'ALL', 'RECHARGE_MOBILE')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Operator detect failed')
     }
   }
 
   async function handleBrowsePlans() {
-    setLoadingPlans(true)
     setError(null)
-    try {
-      const res = await fetchPlans(operatorId, detectedCircle || 'ALL', currentTxnType())
-      setPlans(res)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load plans')
-    } finally {
-      setLoadingPlans(false)
-    }
+    await loadPlansFor(operatorId, detectedCircle || 'ALL', currentTxnType())
   }
 
   async function handleFetchBill() {
@@ -214,6 +225,14 @@ export function ServicesPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if ((tab === 'MOBILE' || tab === 'DTH') && !selectedPlanId) {
+      setError(`Please select a ${operatorId} plan first (manual amount entry is disabled).`)
+      return
+    }
+    if (tab === 'BBPS' && !billInfo?.billFound) {
+      setError('Please click "Fetch Bill" first to retrieve your live bill amount.')
+      return
+    }
     const num = Number(amount)
     if (!num || num <= 0) return
     setLoading(true)
@@ -228,11 +247,19 @@ export function ServicesPage() {
         customerMobile: (customerMobile || accountNumber).trim(),
         tpin: hasTpin && tpin.trim() ? tpin.trim() : undefined,
         otp: otp.trim() || undefined,
-        metadata: tab === 'DMT' && ifsc ? { ifsc: ifsc.trim().toUpperCase() } : undefined,
+        planId: selectedPlanId || undefined,
+        billRef: billInfo?.billNumber || undefined,
+        metadata:
+          tab === 'DMT' && ifsc
+            ? { ifsc: ifsc.trim().toUpperCase() }
+            : billInfo
+              ? { billNumber: billInfo.billNumber, customerName: billInfo.customerName }
+              : undefined,
       })
       setReceipt(tx)
       setPreview(null)
       setBillInfo(null)
+      setSelectedPlanId(null)
       setAccountNumber('')
       setAmount('')
       setTpin('')
@@ -399,7 +426,10 @@ export function ServicesPage() {
                     key={op.id}
                     type="button"
                     className={`operator-card ${operatorId === op.id ? 'active' : ''}`}
-                    onClick={() => setOperatorId(op.id)}
+                    onClick={() => {
+                      setOperatorId(op.id)
+                      void loadPlansFor(op.id, detectedCircle || 'ALL', 'RECHARGE_MOBILE')
+                    }}
                   >
                     <span className="operator-badge" style={{ background: op.color }}>
                       {op.label}
@@ -422,7 +452,10 @@ export function ServicesPage() {
                     key={op}
                     type="button"
                     className={`amount-chip ${operatorId === op ? 'active' : ''}`}
-                    onClick={() => setOperatorId(op)}
+                    onClick={() => {
+                      setOperatorId(op)
+                      void loadPlansFor(op, 'ALL', 'RECHARGE_DTH')
+                    }}
                   >
                     {op.replace(/_/g, ' ')}
                   </button>
@@ -500,35 +533,36 @@ export function ServicesPage() {
           ) : null}
 
           <div className="form-field" style={{ marginBottom: '0.85rem' }}>
-            <label>Amount (₹)</label>
+            <label>
+              {tab === 'DMT'
+                ? 'Transfer Amount (₹)'
+                : tab === 'BBPS'
+                  ? 'Bill Amount (₹) · Auto-locked from Fetched Bill'
+                  : 'Plan Amount (₹) · Select a Plan (Manual Entry Disabled)'}
+            </label>
             <input
               className="input"
               type="number"
               min={1}
               step="0.01"
               required
-              placeholder="Enter amount"
+              readOnly={tab !== 'DMT'}
+              placeholder={
+                tab === 'DMT'
+                  ? 'Enter transfer amount'
+                  : tab === 'BBPS'
+                    ? 'Click "Fetch Bill" above to populate bill amount'
+                    : 'Select a recharge plan on the right'
+              }
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => {
+                if (tab === 'DMT') setAmount(e.target.value)
+              }}
             />
           </div>
 
           {tab === 'MOBILE' || tab === 'DTH' ? (
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.9rem' }}>
-              {tab === 'MOBILE' ? (
-                <div className="amount-chips" style={{ flex: 1 }}>
-                  {QUICK_AMOUNTS.map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      className={`amount-chip ${amount === amt ? 'active' : ''}`}
-                      onClick={() => setAmount(amt)}
-                    >
-                      ₹{amt}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -536,8 +570,15 @@ export function ServicesPage() {
                 onClick={() => void handleBrowsePlans()}
               >
                 <Sparkles size={14} style={{ color: 'var(--accent-gold)' }} />
-                {loadingPlans ? 'Loading Plans…' : `Browse ${operatorId} Plans`}
+                {loadingPlans ? 'Loading Plans…' : `Refresh ${operatorId} Plans`}
               </button>
+              {selectedPlanId ? (
+                <span className="badge badge-info">Plan Locked: ₹{amount}</span>
+              ) : (
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  {plans.length > 0 ? 'Click a plan card to select amount' : 'Enter number or click Refresh Plans'}
+                </span>
+              )}
             </div>
           ) : null}
 
@@ -602,9 +643,10 @@ export function ServicesPage() {
                   <button
                     key={p.planId}
                     type="button"
-                    className={`plan-card ${amount === String(p.amount) ? 'active' : ''}`}
+                    className={`plan-card ${selectedPlanId === p.planId ? 'active' : ''}`}
                     style={{ textAlign: 'left', width: '100%' }}
                     onClick={() => {
+                      setSelectedPlanId(p.planId)
                       setAmount(String(p.amount))
                       setPreview(null)
                     }}

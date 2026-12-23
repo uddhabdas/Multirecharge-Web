@@ -84,6 +84,9 @@ export interface TenantSummary {
   subscriptionStatus?: SubscriptionStatus
   monthlyFee?: number
   subscriptionEndsAt?: string
+  transactionsEnabled?: boolean
+  transactionsDisabledReason?: string | null
+  transactionsDisabledAt?: string | null
   userCount: number
   createdAt: string
 }

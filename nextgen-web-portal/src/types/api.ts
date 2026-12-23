@@ -41,6 +41,8 @@ export interface LoginResponse {
   retailerId?: string | null
   distributorId?: string | null
   permissions?: string[]
+  mustChangePassword?: boolean
+  mustChangeTpin?: boolean
 }
 
 export interface AuthUser {
@@ -52,6 +54,8 @@ export interface AuthUser {
   tenantName?: string | null
   retailerId?: string | null
   distributorId?: string | null
+  mustChangePassword?: boolean
+  mustChangeTpin?: boolean
 }
 
 export interface WalletDto {
@@ -173,6 +177,8 @@ export interface RetailerItem {
   walletBalance: number
   availableBalance: number
   createdAt: string
+  temporaryPassword?: string | null
+  temporaryTpin?: string | null
 }
 
 export interface AdminDashboard {

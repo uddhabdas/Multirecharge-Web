@@ -120,6 +120,8 @@ export function adminTopupWallet(payload: {
   amount: number
   narration?: string
   referenceNumber?: string
+  tpin?: string
+  otp?: string
 }) {
   return apiRequest<Record<string, unknown>>('/v1/wallets/topup', {
     method: 'POST',
@@ -230,11 +232,35 @@ export function listFundRequests(status?: FundRequestStatus | '', page = 0) {
   return apiRequest<PageResponse<FundRequestItem>>(`/v1/fund-requests?${q.toString()}`)
 }
 
-export function approveFundRequest(id: string, notes?: string) {
+export function approveFundRequest(
+  id: string,
+  payload: { notes?: string; tpin?: string; otp?: string } = {},
+) {
   return apiRequest<FundRequestItem>(`/v1/fund-requests/${id}/approve`, {
     method: 'POST',
-    body: JSON.stringify({ notes: notes || 'Approved by Super Admin' }),
+    body: JSON.stringify({
+      notes: payload.notes || 'Approved by Super Admin',
+      tpin: payload.tpin,
+      otp: payload.otp,
+    }),
   })
+}
+
+export function enableTenantTransactions(tenantId: string) {
+  return apiRequest<TenantSummary>(
+    `/v1/tenants/${encodeURIComponent(tenantId)}/enable-transactions`,
+    { method: 'POST' },
+  )
+}
+
+export function sendSecurityOtp(purpose = 'CREDIT_GRANT', channel = 'SMS') {
+  return apiRequest<{ maskedTarget: string; expiresInSeconds: number; devOtp?: string | null }>(
+    '/v1/security/otp/send',
+    {
+      method: 'POST',
+      body: JSON.stringify({ purpose, channel }),
+    },
+  )
 }
 
 export function rejectFundRequest(id: string, notes?: string) {

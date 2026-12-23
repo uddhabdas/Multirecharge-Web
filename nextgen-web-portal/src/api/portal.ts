@@ -106,6 +106,8 @@ export function initiateTransaction(payload: {
   customerMobile?: string
   tpin?: string
   otp?: string
+  planId?: string
+  billRef?: string
   metadata?: Record<string, unknown>
 }) {
   return apiRequest<TransactionItem>('/v1/transactions', {
@@ -157,10 +159,17 @@ export function listFundRequests(status?: string, page = 0) {
   return apiRequest<PageResponse<FundRequestItem>>(`/v1/fund-requests?${q.toString()}`)
 }
 
-export function approveFundRequest(id: string) {
+export function approveFundRequest(
+  id: string,
+  payload: { notes?: string; tpin?: string; otp?: string } = {},
+) {
   return apiRequest<FundRequestItem>(`/v1/fund-requests/${id}/approve`, {
     method: 'POST',
-    body: JSON.stringify({ notes: 'Approved by Distributor' }),
+    body: JSON.stringify({
+      notes: payload.notes || 'Approved',
+      tpin: payload.tpin,
+      otp: payload.otp,
+    }),
   })
 }
 
@@ -212,6 +221,7 @@ export function transferToRetailer(payload: {
   amount: number
   narration?: string
   tpin?: string
+  otp?: string
 }) {
   return apiRequest<void>('/v1/wallets/transfer', {
     method: 'POST',
@@ -221,6 +231,7 @@ export function transferToRetailer(payload: {
       amount: payload.amount,
       narration: payload.narration || 'Distributor wallet load',
       tpin: payload.tpin,
+      otp: payload.otp,
     }),
   })
 }
@@ -439,6 +450,8 @@ export function adminTopupWallet(payload: {
   amount: number
   narration?: string
   referenceNumber?: string
+  tpin?: string
+  otp?: string
 }) {
   return apiRequest<Record<string, unknown>>('/v1/wallets/topup', {
     method: 'POST',

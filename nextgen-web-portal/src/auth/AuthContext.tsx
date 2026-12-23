@@ -26,6 +26,7 @@ interface AuthContextValue {
   isAuthenticated: boolean
   login: (username: string, password: string, tenantId: string) => Promise<void>
   logout: () => Promise<void>
+  clearForcedResets: (field: 'password' | 'tpin' | 'both') => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -40,6 +41,8 @@ function toUser(resp: LoginResponse): AuthUser {
     tenantName: resp.tenantName,
     retailerId: resp.retailerId,
     distributorId: resp.distributorId,
+    mustChangePassword: Boolean(resp.mustChangePassword),
+    mustChangeTpin: Boolean(resp.mustChangeTpin),
   }
 }
 
@@ -78,6 +81,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
+  const clearForcedResets = useCallback(
+    (field: 'password' | 'tpin' | 'both') => {
+      setUser((prev) => {
+        if (!prev || !token) return prev
+        const next: AuthUser = {
+          ...prev,
+          mustChangePassword: field === 'password' || field === 'both' ? false : prev.mustChangePassword,
+          mustChangeTpin: field === 'tpin' || field === 'both' ? false : prev.mustChangeTpin,
+        }
+        setStoredAuth(token, JSON.stringify(next))
+        return next
+      })
+    },
+    [token],
+  )
+
   const value = useMemo(
     () => ({
       user,
@@ -85,8 +104,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(token && user),
       login,
       logout,
+      clearForcedResets,
     }),
-    [user, token, login, logout],
+    [user, token, login, logout, clearForcedResets],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Building2, Palette, Plus, Power, RefreshCw, Search, Settings2 } from 'lucide-react'
+import { Building2, Palette, Plus, Power, RefreshCw, Search, Settings2, ShieldAlert, ShieldCheck } from 'lucide-react'
 import {
   createTenant,
+  enableTenantTransactions,
   listTenants,
   updateTenantBranding,
   updateTenantStatus,
@@ -122,6 +123,19 @@ export function TenantsPage() {
       await load()
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Failed to update status', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleReenableTransactions(t: TenantSummary) {
+    setSaving(true)
+    try {
+      await enableTenantTransactions(t.tenantId)
+      showToast(`Transactions re-enabled for ${t.brandName}`, 'success')
+      await load()
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Failed to re-enable transactions', 'error')
     } finally {
       setSaving(false)
     }
@@ -295,10 +309,32 @@ export function TenantsPage() {
                     <td>
                       <span className="badge badge-info">{t.subscriptionPlan || 'NONE'}</span>
                     </td>
-                    <td><StatusBadge status={t.status} /></td>
+                    <td>
+                      <StatusBadge status={t.status} />
+                      {t.transactionsEnabled === false ? (
+                        <div style={{ marginTop: 4 }}>
+                          <span
+                            className="badge badge-danger"
+                            title={t.transactionsDisabledReason || 'Transactions paused'}
+                          >
+                            <ShieldAlert size={11} style={{ marginRight: 3 }} />
+                            Txns Paused
+                          </span>
+                        </div>
+                      ) : null}
+                    </td>
                     <td>
                       <ActionMenu
                         items={[
+                          ...(t.transactionsEnabled === false
+                            ? [
+                                {
+                                  label: 'Re-enable Transactions',
+                                  icon: <ShieldCheck size={14} />,
+                                  onClick: () => void handleReenableTransactions(t),
+                                },
+                              ]
+                            : []),
                           {
                             label: 'Edit Branding',
                             icon: <Palette size={14} />,
@@ -360,8 +396,20 @@ export function TenantsPage() {
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                       <StatusBadge status={t.status} />
+                      {t.transactionsEnabled === false ? (
+                        <span className="badge badge-danger">Paused</span>
+                      ) : null}
                       <ActionMenu
                         items={[
+                          ...(t.transactionsEnabled === false
+                            ? [
+                                {
+                                  label: 'Re-enable Txns',
+                                  icon: <ShieldCheck size={14} />,
+                                  onClick: () => void handleReenableTransactions(t),
+                                },
+                              ]
+                            : []),
                           { label: 'Edit Branding', icon: <Palette size={14} />, onClick: () => openBranding(t) },
                           { label: 'Subscription Plan', icon: <Settings2 size={14} />, onClick: () => openSubscription(t) },
                           ...(t.tenantId !== 'nextgen-super-admin'

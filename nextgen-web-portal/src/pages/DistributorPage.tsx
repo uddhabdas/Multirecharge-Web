@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   CheckCircle2,
+  Copy,
+  KeyRound,
   Search,
   Send,
   UserCheck,
@@ -16,6 +18,7 @@ import {
   listFundRequests,
   listRetailers,
   rejectFundRequest,
+  sendOtp,
   transferToRetailer,
   updateRetailerStatus,
 } from '../api/portal'
@@ -41,6 +44,16 @@ export function DistributorPage() {
   const [transferTarget, setTransferTarget] = useState<RetailerItem | null>(null)
   const [transferAmount, setTransferAmount] = useState('1000')
   const [transferTpin, setTransferTpin] = useState('')
+  const [transferOtp, setTransferOtp] = useState('')
+  const [approveTarget, setApproveTarget] = useState<FundRequestItem | null>(null)
+  const [approveTpin, setApproveTpin] = useState('')
+  const [approveOtp, setApproveOtp] = useState('')
+  const [creditOtpHint, setCreditOtpHint] = useState<string | null>(null)
+  const [unlockedCreds, setUnlockedCreds] = useState<{
+    shopName: string
+    temporaryPassword: string
+    temporaryTpin: string
+  } | null>(null)
   const [hasTpin, setHasTpin] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -93,6 +106,20 @@ export function DistributorPage() {
     }
   }
 
+  async function handleSendCreditOtp() {
+    setError(null)
+    try {
+      const res = await sendOtp('CREDIT_GRANT', 'SMS')
+      setCreditOtpHint(
+        res.devOtp
+          ? `OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
+          : `OTP sent to ${res.maskedTarget}. Valid ${Math.round(res.expiresInSeconds / 60)} min.`,
+      )
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to send OTP')
+    }
+  }
+
   async function handleTransfer(e: FormEvent) {
     e.preventDefault()
     if (!transferTarget) return
@@ -104,10 +131,13 @@ export function DistributorPage() {
         amount: Number(transferAmount),
         narration: `Distributor balance transfer to ${transferTarget.shopName}`,
         tpin: hasTpin && transferTpin.trim() ? transferTpin.trim() : undefined,
+        otp: transferOtp.trim(),
       })
       setNotice(`Transferred ${inr(Number(transferAmount))} to ${transferTarget.shopName}.`)
       setTransferTarget(null)
       setTransferTpin('')
+      setTransferOtp('')
+      setCreditOtpHint(null)
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Wallet transfer failed')
@@ -117,22 +147,44 @@ export function DistributorPage() {
   }
 
   async function handleToggleRetailer(r: RetailerItem) {
+    setError(null)
     try {
-      await updateRetailerStatus(r.id, r.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE')
+      const updated = await updateRetailerStatus(r.id, r.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE')
+      if (updated.temporaryPassword || updated.temporaryTpin) {
+        setUnlockedCreds({
+          shopName: r.shopName,
+          temporaryPassword: updated.temporaryPassword || '—',
+          temporaryTpin: updated.temporaryTpin || '—',
+        })
+        setNotice(`Account unlocked for ${r.shopName}. Share temporary credentials securely.`)
+      }
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Update failed')
     }
   }
 
-  async function handleApprove(id: string) {
+  async function handleApproveSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (!approveTarget) return
+    setSaving(true)
     setError(null)
     try {
-      await approveFundRequest(id)
-      setNotice('Fund request approved and wallet transferred.')
+      await approveFundRequest(approveTarget.id, {
+        notes: 'Approved by Distributor',
+        tpin: hasTpin && approveTpin.trim() ? approveTpin.trim() : undefined,
+        otp: approveOtp.trim(),
+      })
+      setNotice(`Fund request (${inr(approveTarget.amount)}) approved and credited.`)
+      setApproveTarget(null)
+      setApproveTpin('')
+      setApproveOtp('')
+      setCreditOtpHint(null)
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Approval failed')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -345,7 +397,12 @@ export function DistributorPage() {
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"
-                            onClick={() => void handleApprove(f.id)}
+                            onClick={() => {
+                              setApproveTarget(f)
+                              setApproveTpin('')
+                              setApproveOtp('')
+                              setCreditOtpHint(null)
+                            }}
                           >
                             <CheckCircle2 size={13} />
                             Approve
@@ -453,7 +510,7 @@ export function DistributorPage() {
         <Modal
           title={`Transfer to ${transferTarget.shopName}`}
           onClose={() => setTransferTarget(null)}
-          maxWidth={420}
+          maxWidth={430}
         >
           <form onSubmit={handleTransfer}>
             <div className="form-field">
@@ -484,6 +541,29 @@ export function DistributorPage() {
                 />
               </div>
             ) : null}
+            <div className="form-field" style={{ marginTop: '0.75rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <label style={{ margin: 0 }}>Credit Grant OTP</label>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendCreditOtp()}>
+                  Send OTP
+                </button>
+              </div>
+              {creditOtpHint ? (
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  {creditOtpHint}
+                </div>
+              ) : null}
+              <input
+                className="input"
+                required
+                inputMode="numeric"
+                minLength={6}
+                maxLength={6}
+                value={transferOtp}
+                onChange={(e) => setTransferOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Enter 6-digit OTP"
+              />
+            </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setTransferTarget(null)}>
                 Cancel
@@ -494,6 +574,109 @@ export function DistributorPage() {
               </button>
             </div>
           </form>
+        </Modal>
+      ) : null}
+
+      {approveTarget ? (
+        <Modal
+          title={`Verify Credit Grant: ${inr(approveTarget.amount)}`}
+          onClose={() => setApproveTarget(null)}
+          maxWidth={430}
+        >
+          <form onSubmit={handleApproveSubmit}>
+            <p style={{ marginTop: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              Approving a fund request requires <strong>OTP verification</strong>
+              {hasTpin ? ' and your T-PIN' : ''}.
+            </p>
+            {hasTpin ? (
+              <div className="form-field" style={{ marginBottom: '0.75rem' }}>
+                <label>Transaction PIN (T-PIN)</label>
+                <input
+                  className="input"
+                  required
+                  type="password"
+                  inputMode="numeric"
+                  minLength={4}
+                  maxLength={6}
+                  value={approveTpin}
+                  onChange={(e) => setApproveTpin(e.target.value)}
+                  placeholder="4-6 digit T-PIN"
+                />
+              </div>
+            ) : null}
+            <div className="form-field" style={{ marginBottom: '0.85rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <label style={{ margin: 0 }}>Credit Grant OTP</label>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendCreditOtp()}>
+                  Send OTP
+                </button>
+              </div>
+              {creditOtpHint ? (
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  {creditOtpHint}
+                </div>
+              ) : null}
+              <input
+                className="input"
+                required
+                inputMode="numeric"
+                minLength={6}
+                maxLength={6}
+                value={approveOtp}
+                onChange={(e) => setApproveOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Enter 6-digit OTP"
+              />
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setApproveTarget(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                <CheckCircle2 size={15} />
+                {saving ? 'Approving…' : 'Approve & Transfer'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {unlockedCreds ? (
+        <Modal
+          title={`Temporary Credentials: ${unlockedCreds.shopName}`}
+          onClose={() => setUnlockedCreds(null)}
+          maxWidth={440}
+        >
+          <p style={{ marginTop: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            Share these one-time temporary credentials with the retailer over phone verification. The retailer
+            will be forced to change both Password and T-PIN immediately after signing in.
+          </p>
+          <div className="receipt-rows" style={{ borderTop: 'none', paddingTop: 0 }}>
+            <div className="receipt-row">
+              <span><KeyRound size={13} style={{ marginRight: 4 }} /> Temporary Password</span>
+              <code>{unlockedCreds.temporaryPassword}</code>
+            </div>
+            <div className="receipt-row">
+              <span>Temporary T-PIN</span>
+              <code>{unlockedCreds.temporaryTpin}</code>
+            </div>
+          </div>
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                void navigator.clipboard?.writeText(
+                  `Shop: ${unlockedCreds.shopName}\nTemp Password: ${unlockedCreds.temporaryPassword}\nTemp T-PIN: ${unlockedCreds.temporaryTpin}`,
+                )
+              }}
+            >
+              <Copy size={14} />
+              Copy Both
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => setUnlockedCreds(null)}>
+              Done
+            </button>
+          </div>
         </Modal>
       ) : null}
     </div>

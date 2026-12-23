@@ -1,16 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Plus, Search, Send, ShieldCheck, UserPlus, Users, Wallet } from 'lucide-react'
+import { CheckCircle2, Copy, KeyRound, Plus, Search, Send, ShieldCheck, UserPlus, Users, Wallet } from 'lucide-react'
 import {
   adminTopupWallet,
   approveFundRequest,
   assignRetailerCommissionProfile,
   createRetailer,
   createTenantUser,
+  fetchTpinStatus,
   listCommissionProfiles,
   listFundRequests,
   listRetailers,
   listTenantUsers,
   rejectFundRequest,
+  sendOtp,
   updateRetailerStatus,
   updateUserStatus,
 } from '../api/portal'
@@ -29,7 +31,7 @@ export function AdminNetworkPage() {
   const [fundRequests, setFundRequests] = useState<FundRequestItem[]>([])
   const [profiles, setProfiles] = useState<CommissionProfile[]>([])
 
-  const [hierarchyFilter, setHierarchyFilter] = useState<'ALL' | 'DIRECT' | 'DISTRIBUTOR'>('ALL')
+  const [distributorFilter, setDistributorFilter] = useState<string>('ALL')
   const [search, setSearch] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -58,21 +60,36 @@ export function AdminNetworkPage() {
   } | null>(null)
   const [topupAmount, setTopupAmount] = useState('5000')
   const [topupRef, setTopupRef] = useState('')
+  const [creditTpin, setCreditTpin] = useState('')
+  const [creditOtp, setCreditOtp] = useState('')
+  const [creditOtpHint, setCreditOtpHint] = useState<string | null>(null)
+  const [hasTpin, setHasTpin] = useState(false)
+  const [approveFrTarget, setApproveFrTarget] = useState<FundRequestItem | null>(null)
+  const [unlockedCreds, setUnlockedCreds] = useState<{
+    shopName: string
+    temporaryPassword: string
+    temporaryTpin: string
+  } | null>(null)
   const [saving, setSaving] = useState(false)
 
   async function load() {
     setError(null)
     try {
-      const [retPage, distPage, frPage, profList] = await Promise.all([
+      const [retPage, distPage, frPage, profList, tpinSt] = await Promise.all([
         listRetailers(),
         listTenantUsers({ role: 'DISTRIBUTOR', size: 100 }),
         listFundRequests('PENDING'),
         listCommissionProfiles(),
+        fetchTpinStatus().catch(() => ({ hasTpin: false })),
       ])
       setRetailers(retPage.content)
       setDistributors(distPage.content)
       setFundRequests(frPage.content)
       setProfiles(profList)
+      setHasTpin(tpinSt.hasTpin)
+      if (!assignedDistributorId && distPage.content[0]) {
+        setAssignedDistributorId(distPage.content[0].distributorId || distPage.content[0].id)
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load network data')
     }
@@ -89,8 +106,7 @@ export function AdminNetworkPage() {
   }
 
   const filteredRetailers = retailers.filter((r) => {
-    if (hierarchyFilter === 'DIRECT' && r.distributorId) return false
-    if (hierarchyFilter === 'DISTRIBUTOR' && !r.distributorId) return false
+    if (distributorFilter !== 'ALL' && r.distributorId !== distributorFilter) return false
     const q = search.trim().toLowerCase()
     if (!q) return true
     return (
@@ -102,6 +118,10 @@ export function AdminNetworkPage() {
 
   async function handleCreateRetailer(e: FormEvent) {
     e.preventDefault()
+    if (!assignedDistributorId) {
+      setError('Select a Distributor first (create an in-house Distributor under Admin if needed).')
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -112,14 +132,10 @@ export function AdminNetworkPage() {
         password,
         contactMobile: mobile,
         shopCity: city || undefined,
-        distributorId: assignedDistributorId || undefined,
+        distributorId: assignedDistributorId,
         commissionProfileId: assignedProfileId || undefined,
       })
-      setNotice(
-        assignedDistributorId
-          ? `Retailer "${shopName}" onboarded under Distributor.`
-          : `Direct Retailer "${shopName}" onboarded under Admin.`,
-      )
+      setNotice(`Retailer "${shopName}" onboarded under Distributor.`)
       setShowCreateRetailer(false)
       setShopName('')
       setFullName('')
@@ -165,6 +181,20 @@ export function AdminNetworkPage() {
     }
   }
 
+  async function handleSendCreditOtp() {
+    setError(null)
+    try {
+      const res = await sendOtp('CREDIT_GRANT', 'SMS')
+      setCreditOtpHint(
+        res.devOtp
+          ? `OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
+          : `OTP sent to ${res.maskedTarget}. Valid ${Math.round(res.expiresInSeconds / 60)} min.`,
+      )
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to send OTP')
+    }
+  }
+
   async function handleTopup(e: FormEvent) {
     e.preventDefault()
     if (!topupTarget) return
@@ -177,10 +207,15 @@ export function AdminNetworkPage() {
         amount: Number(topupAmount),
         referenceNumber: topupRef.trim() || undefined,
         narration: `Admin wallet load to ${topupTarget.label}`,
+        tpin: hasTpin && creditTpin.trim() ? creditTpin.trim() : undefined,
+        otp: creditOtp.trim(),
       })
       setNotice(`Credited ${inr(Number(topupAmount))} to ${topupTarget.label}.`)
       setTopupTarget(null)
       setTopupRef('')
+      setCreditTpin('')
+      setCreditOtp('')
+      setCreditOtpHint(null)
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Wallet top-up failed')
@@ -189,9 +224,41 @@ export function AdminNetworkPage() {
     }
   }
 
-  async function handleRetailerStatus(r: RetailerItem) {
+  async function handleApproveFundRequestSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (!approveFrTarget) return
+    setSaving(true)
+    setError(null)
     try {
-      await updateRetailerStatus(r.id, r.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE')
+      await approveFundRequest(approveFrTarget.id, {
+        notes: 'Approved by Tenant Admin',
+        tpin: hasTpin && creditTpin.trim() ? creditTpin.trim() : undefined,
+        otp: creditOtp.trim(),
+      })
+      setNotice(`Approved fund request for ${inr(approveFrTarget.amount)}.`)
+      setApproveFrTarget(null)
+      setCreditTpin('')
+      setCreditOtp('')
+      setCreditOtpHint(null)
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Fund request approval failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleRetailerStatus(r: RetailerItem) {
+    setError(null)
+    try {
+      const updated = await updateRetailerStatus(r.id, r.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE')
+      if (updated.temporaryPassword || updated.temporaryTpin) {
+        setUnlockedCreds({
+          shopName: r.shopName,
+          temporaryPassword: updated.temporaryPassword || '—',
+          temporaryTpin: updated.temporaryTpin || '—',
+        })
+      }
       setNotice(`${r.shopName} marked ${r.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'}.`)
       await load()
     } catch (e) {
@@ -270,12 +337,15 @@ export function AdminNetworkPage() {
           <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
             <select
               className="select"
-              value={hierarchyFilter}
-              onChange={(e) => setHierarchyFilter(e.target.value as 'ALL' | 'DIRECT' | 'DISTRIBUTOR')}
+              value={distributorFilter}
+              onChange={(e) => setDistributorFilter(e.target.value)}
             >
-              <option value="ALL">All Retailers</option>
-              <option value="DIRECT">Direct Under Admin</option>
-              <option value="DISTRIBUTOR">Under Distributors</option>
+              <option value="ALL">All Distributors</option>
+              {distributors.map((d) => (
+                <option key={d.id} value={d.distributorId || d.id}>
+                  {d.fullName} (@{d.username})
+                </option>
+              ))}
             </select>
             <div style={{ position: 'relative', minWidth: 220 }}>
               <Search
@@ -470,7 +540,12 @@ export function AdminNetworkPage() {
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"
-                            onClick={() => void approveFundRequest(f.id).then(load)}
+                            onClick={() => {
+                              setApproveFrTarget(f)
+                              setCreditTpin('')
+                              setCreditOtp('')
+                              setCreditOtpHint(null)
+                            }}
                           >
                             Approve &amp; Credit
                           </button>
@@ -497,19 +572,26 @@ export function AdminNetworkPage() {
           <form onSubmit={handleCreateRetailer}>
             <div className="form-grid">
               <div className="form-field full">
-                <label>Assign Reporting Hierarchy</label>
-                <select
-                  className="select"
-                  value={assignedDistributorId}
-                  onChange={(e) => setAssignedDistributorId(e.target.value)}
-                >
-                  <option value="">Direct Under Admin (No Distributor)</option>
-                  {distributors.map((d) => (
-                    <option key={d.id} value={d.distributorId || d.id}>
-                      Distributor: {d.fullName} (@{d.username})
-                    </option>
-                  ))}
-                </select>
+                <label>Assign Distributor (Required — Strict Hierarchy)</label>
+                {distributors.length === 0 ? (
+                  <div className="error-box" style={{ marginBottom: 0 }}>
+                    No Distributor found. Create an In-House Distributor using "+ New Distributor" first so hierarchy stays consistent.
+                  </div>
+                ) : (
+                  <select
+                    className="select"
+                    required
+                    value={assignedDistributorId}
+                    onChange={(e) => setAssignedDistributorId(e.target.value)}
+                  >
+                    <option value="" disabled>Select Distributor…</option>
+                    {distributors.map((d) => (
+                      <option key={d.id} value={d.distributorId || d.id}>
+                        Distributor: {d.fullName} (@{d.username})
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
               <div className="form-field full">
                 <label>Shop Name</label>
@@ -600,7 +682,7 @@ export function AdminNetworkPage() {
       ) : null}
 
       {topupTarget ? (
-        <Modal title={`Top Up: ${topupTarget.label}`} onClose={() => setTopupTarget(null)} maxWidth={420}>
+        <Modal title={`Top Up: ${topupTarget.label}`} onClose={() => setTopupTarget(null)} maxWidth={430}>
           <form onSubmit={handleTopup}>
             <div className="form-field" style={{ marginBottom: '0.8rem' }}>
               <label>Amount (₹)</label>
@@ -614,15 +696,149 @@ export function AdminNetworkPage() {
                 onChange={(e) => setTopupAmount(e.target.value)}
               />
             </div>
-            <div className="form-field">
+            <div className="form-field" style={{ marginBottom: '0.8rem' }}>
               <label>UTR / Bank Reference (Optional)</label>
               <input className="input" value={topupRef} onChange={(e) => setTopupRef(e.target.value)} placeholder="NEFT / IMPS ref" />
+            </div>
+            {hasTpin ? (
+              <div className="form-field" style={{ marginBottom: '0.8rem' }}>
+                <label>Admin T-PIN</label>
+                <input
+                  className="input"
+                  required
+                  type="password"
+                  inputMode="numeric"
+                  minLength={4}
+                  maxLength={6}
+                  value={creditTpin}
+                  onChange={(e) => setCreditTpin(e.target.value)}
+                  placeholder="4-6 digit T-PIN"
+                />
+              </div>
+            ) : null}
+            <div className="form-field">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <label style={{ margin: 0 }}>Credit Grant OTP</label>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendCreditOtp()}>
+                  Send OTP
+                </button>
+              </div>
+              {creditOtpHint ? (
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  {creditOtpHint}
+                </div>
+              ) : null}
+              <input
+                className="input"
+                required
+                inputMode="numeric"
+                minLength={6}
+                maxLength={6}
+                value={creditOtp}
+                onChange={(e) => setCreditOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Enter 6-digit OTP"
+              />
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setTopupTarget(null)}>Cancel</button>
               <button type="submit" className="btn btn-gold" disabled={saving}>Credit Wallet</button>
             </div>
           </form>
+        </Modal>
+      ) : null}
+
+      {approveFrTarget ? (
+        <Modal title={`Approve Fund Request: ${inr(approveFrTarget.amount)}`} onClose={() => setApproveFrTarget(null)} maxWidth={430}>
+          <form onSubmit={handleApproveFundRequestSubmit}>
+            <p style={{ marginTop: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              Enter your Credit Grant OTP{hasTpin ? ' & T-PIN' : ''} to release balance to this requester.
+            </p>
+            {hasTpin ? (
+              <div className="form-field" style={{ marginBottom: '0.8rem' }}>
+                <label>Admin T-PIN</label>
+                <input
+                  className="input"
+                  required
+                  type="password"
+                  inputMode="numeric"
+                  minLength={4}
+                  maxLength={6}
+                  value={creditTpin}
+                  onChange={(e) => setCreditTpin(e.target.value)}
+                  placeholder="4-6 digit T-PIN"
+                />
+              </div>
+            ) : null}
+            <div className="form-field">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <label style={{ margin: 0 }}>Credit Grant OTP</label>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendCreditOtp()}>
+                  Send OTP
+                </button>
+              </div>
+              {creditOtpHint ? (
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  {creditOtpHint}
+                </div>
+              ) : null}
+              <input
+                className="input"
+                required
+                inputMode="numeric"
+                minLength={6}
+                maxLength={6}
+                value={creditOtp}
+                onChange={(e) => setCreditOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Enter 6-digit OTP"
+              />
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setApproveFrTarget(null)}>Cancel</button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                <CheckCircle2 size={15} />
+                {saving ? 'Approving…' : 'Approve & Credit'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {unlockedCreds ? (
+        <Modal
+          title={`Temporary Credentials: ${unlockedCreds.shopName}`}
+          onClose={() => setUnlockedCreds(null)}
+          maxWidth={440}
+        >
+          <p style={{ marginTop: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            Share these one-time temporary credentials with the retailer. They will be forced to change both Password and T-PIN after signing in.
+          </p>
+          <div className="receipt-rows" style={{ borderTop: 'none', paddingTop: 0 }}>
+            <div className="receipt-row">
+              <span><KeyRound size={13} style={{ marginRight: 4 }} /> Temporary Password</span>
+              <code>{unlockedCreds.temporaryPassword}</code>
+            </div>
+            <div className="receipt-row">
+              <span>Temporary T-PIN</span>
+              <code>{unlockedCreds.temporaryTpin}</code>
+            </div>
+          </div>
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                void navigator.clipboard?.writeText(
+                  `Shop: ${unlockedCreds.shopName}\nTemp Password: ${unlockedCreds.temporaryPassword}\nTemp T-PIN: ${unlockedCreds.temporaryTpin}`,
+                )
+              }}
+            >
+              <Copy size={14} />
+              Copy Both
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => setUnlockedCreds(null)}>
+              Done
+            </button>
+          </div>
         </Modal>
       ) : null}
     </div>
