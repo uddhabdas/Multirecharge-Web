@@ -4,6 +4,7 @@ import {
   createTenant,
   enableTenantTransactions,
   listTenants,
+  pauseTenantTransactions,
   updateTenantBranding,
   updateTenantStatus,
   updateTenantSubscription,
@@ -70,6 +71,8 @@ export function TenantsPage() {
   const [editEmail, setEditEmail] = useState('')
 
   const [statusTarget, setStatusTarget] = useState<TenantSummary | null>(null)
+  const [pauseTarget, setPauseTarget] = useState<TenantSummary | null>(null)
+  const [pauseReason, setPauseReason] = useState('')
 
   async function load() {
     setLoading(true)
@@ -123,6 +126,23 @@ export function TenantsPage() {
       await load()
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Failed to update status', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handlePauseTransactions(e: FormEvent) {
+    e.preventDefault()
+    if (!pauseTarget) return
+    setSaving(true)
+    try {
+      await pauseTenantTransactions(pauseTarget.tenantId, pauseReason.trim() || 'Services paused by Super Admin')
+      showToast(`Transactions paused for ${pauseTarget.brandName}`, 'success')
+      setPauseTarget(null)
+      setPauseReason('')
+      await load()
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to pause transactions', 'error')
     } finally {
       setSaving(false)
     }
@@ -326,14 +346,26 @@ export function TenantsPage() {
                     <td>
                       <ActionMenu
                         items={[
-                          ...(t.transactionsEnabled === false
-                            ? [
-                                {
-                                  label: 'Restore Transactions',
-                                  icon: <ShieldCheck size={14} />,
-                                  onClick: () => void handleReenableTransactions(t),
-                                },
-                              ]
+                          ...(t.tenantId !== 'nextgen-super-admin'
+                            ? t.transactionsEnabled === false
+                              ? [
+                                  {
+                                    label: 'Restore Transactions',
+                                    icon: <ShieldCheck size={14} />,
+                                    onClick: () => void handleReenableTransactions(t),
+                                  },
+                                ]
+                              : [
+                                  {
+                                    label: 'Pause Transactions',
+                                    icon: <ShieldAlert size={14} />,
+                                    danger: true,
+                                    onClick: () => {
+                                      setPauseTarget(t)
+                                      setPauseReason('')
+                                    },
+                                  },
+                                ]
                             : []),
                           {
                             label: 'Edit Branding',
@@ -401,14 +433,26 @@ export function TenantsPage() {
                       ) : null}
                       <ActionMenu
                         items={[
-                          ...(t.transactionsEnabled === false
-                            ? [
-                                {
-                                  label: 'Re-enable Txns',
-                                  icon: <ShieldCheck size={14} />,
-                                  onClick: () => void handleReenableTransactions(t),
-                                },
-                              ]
+                          ...(t.tenantId !== 'nextgen-super-admin'
+                            ? t.transactionsEnabled === false
+                              ? [
+                                  {
+                                    label: 'Re-enable Txns',
+                                    icon: <ShieldCheck size={14} />,
+                                    onClick: () => void handleReenableTransactions(t),
+                                  },
+                                ]
+                              : [
+                                  {
+                                    label: 'Pause Txns',
+                                    icon: <ShieldAlert size={14} />,
+                                    danger: true,
+                                    onClick: () => {
+                                      setPauseTarget(t)
+                                      setPauseReason('')
+                                    },
+                                  },
+                                ]
                             : []),
                           { label: 'Edit Branding', icon: <Palette size={14} />, onClick: () => openBranding(t) },
                           { label: 'Subscription Plan', icon: <Settings2 size={14} />, onClick: () => openSubscription(t) },
@@ -727,6 +771,41 @@ export function TenantsPage() {
           onConfirm={() => void confirmToggleStatus()}
           onClose={() => setStatusTarget(null)}
         />
+      ) : null}
+
+      {pauseTarget ? (
+        <Modal
+          title={`Pause All Transactions (${pauseTarget.brandName})`}
+          onClose={() => setPauseTarget(null)}
+          maxWidth={480}
+        >
+          <div className="error-box" style={{ marginBottom: '0.9rem' }}>
+            Users can still log in and view ledger/reports (read-only), but all recharges, bill payments,
+            wallet top-ups, transfers, and fund requests will be blocked immediately. Retailers &amp;
+            Distributors will be asked to contact their Admin.
+          </div>
+          <form onSubmit={handlePauseTransactions}>
+            <div className="form-field">
+              <label>Internal Pause Reason (visible to Tenant Admin &amp; Super Admin)</label>
+              <input
+                className="input"
+                required
+                placeholder="e.g. Compliance review / upstream maintenance / suspicious activity"
+                value={pauseReason}
+                onChange={(e) => setPauseReason(e.target.value)}
+              />
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setPauseTarget(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-danger" disabled={saving}>
+                <ShieldAlert size={14} />
+                {saving ? 'Pausing…' : 'Pause Transactions'}
+              </button>
+            </div>
+          </form>
+        </Modal>
       ) : null}
     </div>
   )

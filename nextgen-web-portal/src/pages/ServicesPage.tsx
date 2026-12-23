@@ -19,6 +19,7 @@ import {
   fetchPlans,
   fetchTpinStatus,
   initiateTransaction,
+  listServiceConfigs,
   previewCommission,
   sendOtp,
 } from '../api/portal'
@@ -30,6 +31,7 @@ import type {
   BillFetchResult,
   CommissionPreview,
   RechargePlan,
+  ServiceConfigItem,
   TransactionItem,
 } from '../types/api'
 
@@ -93,16 +95,36 @@ export function ServicesPage() {
   const [otpRequired, setOtpRequired] = useState(false)
   const [otp, setOtp] = useState('')
   const [otpHint, setOtpHint] = useState<string | null>(null)
+  const [serviceConfigs, setServiceConfigs] = useState<ServiceConfigItem[]>([])
+
+  const tenantPaused = branding.transactionsEnabled === false
+
+  function isModuleAllowed(mod: string) {
+    const cfg = serviceConfigs.find((s) => s.serviceModule === mod)
+    if (!cfg) return true
+    return cfg.platformEnabled !== false && cfg.tenantEnabled !== false
+  }
+
+  function currentServiceModule() {
+    if (tab === 'MOBILE' || tab === 'DTH') return 'RECHARGE'
+    if (tab === 'BBPS') return 'BBPS'
+    return 'DMT'
+  }
+
+  const currentServiceAvailable = !tenantPaused && isModuleAllowed(currentServiceModule())
 
   useEffect(() => {
     if (!isRetailerAccount) return
     void fetchTpinStatus()
       .then((s) => setHasTpin(s.hasTpin))
       .catch(() => setHasTpin(false))
-    if (tab === 'MOBILE' || tab === 'DTH') {
+    void listServiceConfigs()
+      .then(setServiceConfigs)
+      .catch(() => setServiceConfigs([]))
+    if ((tab === 'MOBILE' || tab === 'DTH') && !tenantPaused) {
       void loadPlansFor(operatorId, detectedCircle || 'ALL', currentTxnType())
     }
-  }, [isRetailerAccount])
+  }, [isRetailerAccount, tenantPaused])
 
   if (!isRetailerAccount) {
     return (
@@ -416,6 +438,7 @@ export function ServicesPage() {
         >
           <Smartphone size={15} />
           Mobile
+          {!isModuleAllowed('RECHARGE') ? <span className="badge badge-danger">Off</span> : null}
         </button>
         <button
           type="button"
@@ -424,6 +447,7 @@ export function ServicesPage() {
         >
           <Tv size={15} />
           DTH
+          {!isModuleAllowed('RECHARGE') ? <span className="badge badge-danger">Off</span> : null}
         </button>
         <button
           type="button"
@@ -432,6 +456,7 @@ export function ServicesPage() {
         >
           <Zap size={15} />
           BBPS
+          {!isModuleAllowed('BBPS') ? <span className="badge badge-danger">Off</span> : null}
         </button>
         <button
           type="button"
@@ -440,9 +465,15 @@ export function ServicesPage() {
         >
           <Send size={15} />
           DMT
+          {!isModuleAllowed('DMT') ? <span className="badge badge-danger">Off</span> : null}
         </button>
       </div>
 
+      {!currentServiceAvailable ? (
+        <div className="error-box" style={{ marginBottom: '1rem' }}>
+          This service is temporarily unavailable for your account. Please contact your Admin for assistance.
+        </div>
+      ) : null}
       {error ? <div className="error-box">{error}</div> : null}
 
       <div className="grid-services">
@@ -783,8 +814,8 @@ export function ServicesPage() {
             <button type="button" className="btn btn-ghost" onClick={() => void handlePreview()}>
               Preview Commission
             </button>
-            <button type="submit" className="btn btn-gold" disabled={loading} style={{ flex: 1 }}>
-              {loading ? 'Processing…' : 'Proceed to Recharge'}
+            <button type="submit" className="btn btn-gold" disabled={loading || !currentServiceAvailable} style={{ flex: 1 }}>
+              {loading ? 'Processing…' : !currentServiceAvailable ? 'Service Unavailable' : 'Proceed to Recharge'}
               <ArrowRight size={16} />
             </button>
           </div>

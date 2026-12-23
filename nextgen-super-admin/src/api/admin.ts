@@ -254,6 +254,16 @@ export function approveFundRequest(
   })
 }
 
+export function pauseTenantTransactions(tenantId: string, reason: string) {
+  return apiRequest<TenantSummary>(
+    `/v1/tenants/${encodeURIComponent(tenantId)}/pause-transactions`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    },
+  )
+}
+
 export function enableTenantTransactions(tenantId: string) {
   return apiRequest<TenantSummary>(
     `/v1/tenants/${encodeURIComponent(tenantId)}/enable-transactions`,

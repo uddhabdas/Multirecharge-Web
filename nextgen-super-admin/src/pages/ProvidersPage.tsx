@@ -133,13 +133,29 @@ export function ProvidersPage() {
     }
   }
 
+  async function handleTogglePlatformService(s: ServiceConfigItem) {
+    try {
+      await updateServiceConfig(s.serviceModule, {
+        tenantId: s.tenantId,
+        platformEnabled: !s.platformEnabled,
+      })
+      showToast(
+        `${s.serviceModule} ${!s.platformEnabled ? 'unlocked on platform' : 'locked by Super Admin'} for ${s.tenantId}`,
+        'success',
+      )
+      await loadTenantConfig(selectedTenant)
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Failed to update platform service lock', 'error')
+    }
+  }
+
   async function handleToggleService(s: ServiceConfigItem) {
     try {
       await updateServiceConfig(s.serviceModule, {
         tenantId: s.tenantId,
         tenantEnabled: !s.tenantEnabled,
       })
-      showToast(`${s.serviceModule} ${!s.tenantEnabled ? 'enabled' : 'disabled'}`, 'success')
+      showToast(`${s.serviceModule} tenant switch ${!s.tenantEnabled ? 'enabled' : 'disabled'}`, 'success')
       await loadTenantConfig(selectedTenant)
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Failed to update service', 'error')
@@ -351,10 +367,10 @@ export function ProvidersPage() {
             <thead>
               <tr>
                 <th>Service Module</th>
-                <th>Platform Enabled</th>
-                <th>Tenant Enabled</th>
+                <th>Platform Access (Super Admin)</th>
+                <th>Tenant Switch</th>
+                <th>Effective Status</th>
                 <th>Default Provider</th>
-                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -369,23 +385,42 @@ export function ProvidersPage() {
                   <tr key={s.serviceModule}>
                     <td><strong>{s.serviceModule}</strong></td>
                     <td>
-                      <span className={`badge ${s.platformEnabled ? 'badge-ok' : 'badge-muted'}`}>
-                        {s.platformEnabled ? 'Yes' : 'No'}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-label={`Platform lock ${s.serviceModule}`}
+                          aria-checked={s.platformEnabled}
+                          className={`switch ${s.platformEnabled ? 'on' : ''}`}
+                          onClick={() => void handleTogglePlatformService(s)}
+                        >
+                          <span className="switch-thumb" />
+                        </button>
+                        <span className={`badge ${s.platformEnabled ? 'badge-ok' : 'badge-danger'}`}>
+                          {s.platformEnabled ? 'Allowed' : 'Locked'}
+                        </span>
+                      </div>
                     </td>
-                    <td><StatusBadge status={s.tenantEnabled ? 'ENABLED' : 'DISABLED'} /></td>
-                    <td style={{ color: 'var(--text-secondary)' }}>{s.defaultProviderId || 'Auto'}</td>
                     <td>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={s.tenantEnabled}
-                        className={`switch ${s.tenantEnabled ? 'on' : ''}`}
-                        onClick={() => void handleToggleService(s)}
-                      >
-                        <span className="switch-thumb" />
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-label={`Tenant toggle ${s.serviceModule}`}
+                          aria-checked={s.tenantEnabled}
+                          disabled={!s.platformEnabled}
+                          className={`switch ${s.tenantEnabled && s.platformEnabled ? 'on' : ''}`}
+                          onClick={() => void handleToggleService(s)}
+                        >
+                          <span className="switch-thumb" />
+                        </button>
+                        <StatusBadge status={s.tenantEnabled ? 'ENABLED' : 'DISABLED'} />
+                      </div>
                     </td>
+                    <td>
+                      <StatusBadge status={s.platformEnabled && s.tenantEnabled ? 'ACTIVE' : 'SUSPENDED'} />
+                    </td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{s.defaultProviderId || 'Auto'}</td>
                   </tr>
                 ))
               )}
@@ -404,15 +439,15 @@ export function ProvidersPage() {
                     <div>
                       <strong style={{ fontSize: '0.86rem' }}>{s.serviceModule}</strong>
                       <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                        Platform: {s.platformEnabled ? 'Yes' : 'No'} · {s.defaultProviderId || 'Auto'}
+                        Platform: {s.platformEnabled ? 'Allowed' : 'Locked by Super Admin'} · Tenant: {s.tenantEnabled ? 'On' : 'Off'}
                       </div>
                     </div>
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={s.tenantEnabled}
-                      className={`switch ${s.tenantEnabled ? 'on' : ''}`}
-                      onClick={() => void handleToggleService(s)}
+                      aria-checked={s.platformEnabled}
+                      className={`switch ${s.platformEnabled ? 'on' : ''}`}
+                      onClick={() => void handleTogglePlatformService(s)}
                     >
                       <span className="switch-thumb" />
                     </button>

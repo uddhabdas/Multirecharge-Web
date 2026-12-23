@@ -6,6 +6,7 @@ import {
   listFundRequests,
   submitFundRequest,
 } from '../api/portal'
+import { useBranding } from '../auth/BrandingContext'
 import { inr, StatCard, StatusBadge } from '../components'
 import type {
   FundRequestItem,
@@ -16,6 +17,8 @@ import type {
 const QUICK_TOPUP = ['1000', '5000', '10000', '25000']
 
 export function WalletPage() {
+  const { branding } = useBranding()
+  const tenantPaused = branding.transactionsEnabled === false
   const [wallet, setWallet] = useState<WalletDto | null>(null)
   const [ledger, setLedger] = useState<LedgerEntryItem[]>([])
   const [requests, setRequests] = useState<FundRequestItem[]>([])
@@ -231,8 +234,8 @@ export function WalletPage() {
               />
             </div>
 
-            <button type="submit" className="btn btn-primary" disabled={saving} style={{ width: '100%', height: 44 }}>
-              {saving ? 'Submitting…' : 'Submit Fund Request'}
+            <button type="submit" className="btn btn-primary" disabled={saving || tenantPaused} style={{ width: '100%', height: 44 }}>
+              {saving ? 'Submitting…' : tenantPaused ? 'Wallet Top-up Paused — Contact Admin' : 'Submit Fund Request'}
             </button>
           </form>
 

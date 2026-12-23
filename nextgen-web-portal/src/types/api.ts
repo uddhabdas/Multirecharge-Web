@@ -26,6 +26,8 @@ export interface TenantBranding {
   secondaryColor: string
   contactEmail?: string
   contactPhone?: string
+  status?: string
+  transactionsEnabled?: boolean
 }
 
 export interface LoginResponse {

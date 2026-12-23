@@ -34,7 +34,7 @@ function getGreeting() {
 
 export function PortalLayout() {
   const { user, logout, clearForcedResets } = useAuth()
-  const { branding } = useBranding()
+  const { branding, loadBranding } = useBranding()
   const navigate = useNavigate()
   const location = useLocation()
   const [unread, setUnread] = useState(0)
@@ -79,6 +79,12 @@ export function PortalLayout() {
       .then((d) => setUnread(d.unreadCount))
       .catch(() => setUnread(0))
   }, [])
+
+  useEffect(() => {
+    if (user?.tenantId) {
+      void loadBranding(user.tenantId)
+    }
+  }, [user?.tenantId, loadBranding, location.pathname])
 
   useEffect(() => {
     if (location.pathname.startsWith('/services')) {
@@ -369,6 +375,13 @@ export function PortalLayout() {
         </header>
 
         <main className="main">
+          {branding.transactionsEnabled === false ? (
+            <div className="error-box" style={{ marginBottom: '1rem' }}>
+              {isAdmin
+                ? 'Services are temporarily paused for your organization — all financial transactions, wallet top-ups, and transfers are locked. Please contact Super Admin / Platform Support to restore services.'
+                : 'Services are temporarily unavailable for your account — recharges, bill payments, and wallet requests are paused. Please contact your Admin for assistance.'}
+            </div>
+          ) : null}
           <Outlet />
         </main>
       </div>
