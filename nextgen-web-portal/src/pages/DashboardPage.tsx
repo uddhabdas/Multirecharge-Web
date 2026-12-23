@@ -41,6 +41,7 @@ export function DashboardPage() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
   const isDistributor = user?.role === 'DISTRIBUTOR'
+  const isRetailer = user?.role === 'RETAILER' || user?.role === 'STAFF'
   const [adminData, setAdminData] = useState<AdminDashboard | null>(null)
   const [retData, setRetData] = useState<RetailerDashboard | null>(null)
   const [distData, setDistData] = useState<DistributorDashboard | null>(null)
@@ -178,24 +179,26 @@ export function DashboardPage() {
       ) : null}
 
       <div className="mobile-only" style={{ marginBottom: '1rem' }}>
-        <div className="mobile-services-4">
-          <Link to="/services?tab=MOBILE" className="mobile-service-tile">
-            <div className="stat-icon purple"><Smartphone size={17} /></div>
-            <span>Mobile</span>
-          </Link>
-          <Link to="/services?tab=DTH" className="mobile-service-tile">
-            <div className="stat-icon gold"><Tv size={17} /></div>
-            <span>DTH</span>
-          </Link>
-          <Link to="/services?tab=BBPS" className="mobile-service-tile">
-            <div className="stat-icon green"><Zap size={17} /></div>
-            <span>BBPS</span>
-          </Link>
-          <Link to="/services?tab=DMT" className="mobile-service-tile">
-            <div className="stat-icon magenta"><Send size={17} /></div>
-            <span>DMT</span>
-          </Link>
-        </div>
+        {isRetailer ? (
+          <div className="mobile-services-4">
+            <Link to="/services?tab=MOBILE" className="mobile-service-tile">
+              <div className="stat-icon purple"><Smartphone size={17} /></div>
+              <span>Mobile</span>
+            </Link>
+            <Link to="/services?tab=DTH" className="mobile-service-tile">
+              <div className="stat-icon gold"><Tv size={17} /></div>
+              <span>DTH</span>
+            </Link>
+            <Link to="/services?tab=BBPS" className="mobile-service-tile">
+              <div className="stat-icon green"><Zap size={17} /></div>
+              <span>BBPS</span>
+            </Link>
+            <Link to="/services?tab=DMT" className="mobile-service-tile">
+              <div className="stat-icon magenta"><Send size={17} /></div>
+              <span>DMT</span>
+            </Link>
+          </div>
+        ) : null}
 
         <div className="panel" style={{ padding: '0.9rem 1rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
@@ -269,22 +272,26 @@ export function DashboardPage() {
         Quick Actions
       </div>
       <div className="quick-actions-grid">
-        <Link to="/services?tab=MOBILE" className="quick-action-card">
-          <div className="stat-icon purple"><Smartphone size={18} /></div>
-          <span>Mobile Recharge</span>
-        </Link>
-        <Link to="/services?tab=DTH" className="quick-action-card">
-          <div className="stat-icon gold"><Tv size={18} /></div>
-          <span>DTH Recharge</span>
-        </Link>
-        <Link to="/services?tab=BBPS" className="quick-action-card">
-          <div className="stat-icon green"><Zap size={18} /></div>
-          <span>Bill Payment</span>
-        </Link>
-        <Link to="/services?tab=DMT" className="quick-action-card">
-          <div className="stat-icon magenta"><Send size={18} /></div>
-          <span>DMT Transfer</span>
-        </Link>
+        {isRetailer ? (
+          <>
+            <Link to="/services?tab=MOBILE" className="quick-action-card">
+              <div className="stat-icon purple"><Smartphone size={18} /></div>
+              <span>Mobile Recharge</span>
+            </Link>
+            <Link to="/services?tab=DTH" className="quick-action-card">
+              <div className="stat-icon gold"><Tv size={18} /></div>
+              <span>DTH Recharge</span>
+            </Link>
+            <Link to="/services?tab=BBPS" className="quick-action-card">
+              <div className="stat-icon green"><Zap size={18} /></div>
+              <span>Bill Payment</span>
+            </Link>
+            <Link to="/services?tab=DMT" className="quick-action-card">
+              <div className="stat-icon magenta"><Send size={18} /></div>
+              <span>DMT Transfer</span>
+            </Link>
+          </>
+        ) : null}
         <Link to="/wallet" className="quick-action-card">
           <div className="stat-icon gold"><Plus size={18} /></div>
           <span>Add Money</span>
@@ -442,8 +449,22 @@ export function DashboardPage() {
       </div>
 
       {isDistributor ? (
-        <div style={{ marginTop: '1rem' }}>
-          <Link to="/distributor" className="btn btn-ghost btn-sm">
+        <div
+          className="panel"
+          style={{
+            marginTop: '1rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '0.75rem',
+            flexWrap: 'wrap',
+            background: 'var(--surface-secondary)',
+          }}
+        >
+          <span style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+            <strong>Want to process a recharge?</strong> Open a dedicated Retailer ID under your Distributor Network and log in to that Retailer account.
+          </span>
+          <Link to="/distributor" className="btn btn-primary btn-sm">
             <Network size={15} />
             Open Distributor Network
           </Link>

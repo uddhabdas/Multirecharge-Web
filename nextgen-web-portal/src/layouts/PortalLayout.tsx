@@ -88,6 +88,7 @@ export function PortalLayout() {
 
   const isAdmin = user?.role === 'ADMIN'
   const isDistributor = user?.role === 'DISTRIBUTOR'
+  const isRetailer = user?.role === 'RETAILER' || user?.role === 'STAFF'
   const initials = (user?.fullName || user?.username || 'NP')
     .split(' ')
     .map((p) => p[0])
@@ -146,55 +147,59 @@ export function PortalLayout() {
             </span>
           </NavLink>
 
-          <div>
-            <NavLink
-              to="/services"
-              onClick={() => {
-                setServicesExpanded((v) => !v)
-                setDrawerOpen(false)
-              }}
-              className={({ isActive }) => (isActive ? 'active' : undefined)}
-            >
-              <span className="nav-link-inner">
-                <Smartphone size={17} />
-                <span>Recharge &amp; Bill Pay</span>
-              </span>
-              <ChevronDown
-                size={15}
-                style={{
-                  transform: servicesExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                  transition: 'transform 160ms ease',
-                }}
-              />
-            </NavLink>
-            {servicesExpanded ? (
-              <div className="nav-sublinks">
-                <Link to="/services?tab=MOBILE" onClick={() => setDrawerOpen(false)}>
-                  Mobile Recharge
-                </Link>
-                <Link to="/services?tab=DTH" onClick={() => setDrawerOpen(false)}>
-                  DTH Recharge
-                </Link>
-                <Link to="/services?tab=BBPS" onClick={() => setDrawerOpen(false)}>
-                  BBPS (Bill Pay)
-                </Link>
-                <Link to="/services?tab=DMT" onClick={() => setDrawerOpen(false)}>
-                  DMT (Money Transfer)
-                </Link>
+          {isRetailer ? (
+            <>
+              <div>
+                <NavLink
+                  to="/services"
+                  onClick={() => {
+                    setServicesExpanded((v) => !v)
+                    setDrawerOpen(false)
+                  }}
+                  className={({ isActive }) => (isActive ? 'active' : undefined)}
+                >
+                  <span className="nav-link-inner">
+                    <Smartphone size={17} />
+                    <span>Recharge &amp; Bill Pay</span>
+                  </span>
+                  <ChevronDown
+                    size={15}
+                    style={{
+                      transform: servicesExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                      transition: 'transform 160ms ease',
+                    }}
+                  />
+                </NavLink>
+                {servicesExpanded ? (
+                  <div className="nav-sublinks">
+                    <Link to="/services?tab=MOBILE" onClick={() => setDrawerOpen(false)}>
+                      Mobile Recharge
+                    </Link>
+                    <Link to="/services?tab=DTH" onClick={() => setDrawerOpen(false)}>
+                      DTH Recharge
+                    </Link>
+                    <Link to="/services?tab=BBPS" onClick={() => setDrawerOpen(false)}>
+                      BBPS (Bill Pay)
+                    </Link>
+                    <Link to="/services?tab=DMT" onClick={() => setDrawerOpen(false)}>
+                      DMT (Money Transfer)
+                    </Link>
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </div>
 
-          <NavLink
-            to="/services?tab=DMT"
-            onClick={() => setDrawerOpen(false)}
-            className={() => (location.search.includes('tab=DMT') ? 'active' : undefined)}
-          >
-            <span className="nav-link-inner">
-              <Send size={17} />
-              <span>DMT (Money Transfer)</span>
-            </span>
-          </NavLink>
+              <NavLink
+                to="/services?tab=DMT"
+                onClick={() => setDrawerOpen(false)}
+                className={() => (location.search.includes('tab=DMT') ? 'active' : undefined)}
+              >
+                <span className="nav-link-inner">
+                  <Send size={17} />
+                  <span>DMT (Money Transfer)</span>
+                </span>
+              </NavLink>
+            </>
+          ) : null}
 
           <NavLink
             to="/wallet"
@@ -373,20 +378,32 @@ export function PortalLayout() {
           <Home size={19} />
           <span>Home</span>
         </NavLink>
-        <NavLink to="/services" className={({ isActive }) => (isActive ? 'active' : undefined)}>
-          <Smartphone size={19} />
-          <span>Recharge</span>
-        </NavLink>
+        {isRetailer ? (
+          <NavLink to="/services" className={({ isActive }) => (isActive ? 'active' : undefined)}>
+            <Smartphone size={19} />
+            <span>Recharge</span>
+          </NavLink>
+        ) : isAdmin ? (
+          <NavLink to="/admin/network" className={({ isActive }) => (isActive ? 'active' : undefined)}>
+            <Network size={19} />
+            <span>Network</span>
+          </NavLink>
+        ) : (
+          <NavLink to="/distributor" className={({ isActive }) => (isActive ? 'active' : undefined)}>
+            <Network size={19} />
+            <span>Network</span>
+          </NavLink>
+        )}
         <NavLink to="/wallet" className={({ isActive }) => (isActive ? 'active' : undefined)}>
           <Wallet size={19} />
           <span>Wallet</span>
         </NavLink>
         <NavLink
-          to={isDistributor ? '/distributor' : '/transactions'}
+          to={isAdmin ? '/admin/commission' : '/transactions'}
           className={({ isActive }) => (isActive ? 'active' : undefined)}
         >
-          {isDistributor ? <Network size={19} /> : <ReceiptText size={19} />}
-          <span>{isDistributor ? 'Network' : 'Txns'}</span>
+          {isAdmin ? <Percent size={19} /> : <ReceiptText size={19} />}
+          <span>{isAdmin ? 'Slabs' : 'Txns'}</span>
         </NavLink>
         <NavLink to="/profile" className={({ isActive }) => (isActive ? 'active' : undefined)}>
           <UserCircle2 size={19} />

@@ -1,10 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { CheckCircle2, Copy, KeyRound, Plus, Search, Send, ShieldCheck, UserPlus, Users, Wallet } from 'lucide-react'
+import { CheckCircle2, Copy, KeyRound, Search, Send, ShieldCheck, Users, Wallet } from 'lucide-react'
 import {
   adminTopupWallet,
   approveFundRequest,
   assignRetailerCommissionProfile,
-  createRetailer,
   createTenantUser,
   fetchTpinStatus,
   listCommissionProfiles,
@@ -35,16 +34,6 @@ export function AdminNetworkPage() {
   const [search, setSearch] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-
-  const [showCreateRetailer, setShowCreateRetailer] = useState(false)
-  const [shopName, setShopName] = useState('')
-  const [fullName, setFullName] = useState('')
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [mobile, setMobile] = useState('')
-  const [city, setCity] = useState('')
-  const [assignedDistributorId, setAssignedDistributorId] = useState('')
-  const [assignedProfileId, setAssignedProfileId] = useState('')
 
   const [showCreateDist, setShowCreateDist] = useState(false)
   const [distFullName, setDistFullName] = useState('')
@@ -87,9 +76,6 @@ export function AdminNetworkPage() {
       setFundRequests(frPage.content)
       setProfiles(profList)
       setHasTpin(tpinSt.hasTpin)
-      if (!assignedDistributorId && distPage.content[0]) {
-        setAssignedDistributorId(distPage.content[0].distributorId || distPage.content[0].id)
-      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load network data')
     }
@@ -115,43 +101,6 @@ export function AdminNetworkPage() {
       (r.contactMobile || '').toLowerCase().includes(q)
     )
   })
-
-  async function handleCreateRetailer(e: FormEvent) {
-    e.preventDefault()
-    if (!assignedDistributorId) {
-      setError('Select a Distributor first (create an in-house Distributor under Admin if needed).')
-      return
-    }
-    setSaving(true)
-    setError(null)
-    try {
-      await createRetailer({
-        shopName,
-        fullName,
-        username,
-        password,
-        contactMobile: mobile,
-        shopCity: city || undefined,
-        distributorId: assignedDistributorId,
-        commissionProfileId: assignedProfileId || undefined,
-      })
-      setNotice(`Retailer "${shopName}" onboarded under Distributor.`)
-      setShowCreateRetailer(false)
-      setShopName('')
-      setFullName('')
-      setUsername('')
-      setPassword('')
-      setMobile('')
-      setCity('')
-      setAssignedDistributorId('')
-      setAssignedProfileId('')
-      await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to create retailer')
-    } finally {
-      setSaving(false)
-    }
-  }
 
   async function handleCreateDistributor(e: FormEvent) {
     e.preventDefault()
@@ -281,16 +230,12 @@ export function AdminNetworkPage() {
       <div className="page-header">
         <div>
           <h1>Tenant Network &amp; Funds</h1>
-          <p>Manage Distributors, Direct Admin Retailers, Distributor Retailers, and Fund Requests.</p>
+          <p>Onboard Distributors, review network Retailers, assign Commission Slabs, and approve Fund Requests.</p>
         </div>
         <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-ghost" onClick={() => setShowCreateDist(true)}>
+          <button type="button" className="btn btn-primary" onClick={() => setShowCreateDist(true)}>
             <Users size={16} />
             + New Distributor
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => setShowCreateRetailer(true)}>
-            <UserPlus size={16} />
-            + New Retailer
           </button>
         </div>
       </div>
@@ -566,95 +511,6 @@ export function AdminNetworkPage() {
           </div>
         )}
       </section>
-
-      {showCreateRetailer ? (
-        <Modal title="Onboard Retailer" onClose={() => setShowCreateRetailer(false)}>
-          <form onSubmit={handleCreateRetailer}>
-            <div className="form-grid">
-              <div className="form-field full">
-                <label>Assign Distributor <span style={{ color: 'var(--danger)' }}>*</span></label>
-                {distributors.length === 0 ? (
-                  <div className="helper-inline-warn" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <span>Create an in-house Distributor account first to organize retailers cleanly.</span>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => {
-                        setShowCreateRetailer(false)
-                        setShowCreateDist(true)
-                      }}
-                    >
-                      + Create Distributor
-                    </button>
-                  </div>
-                ) : (
-                  <select
-                    className="select"
-                    required
-                    value={assignedDistributorId}
-                    onChange={(e) => setAssignedDistributorId(e.target.value)}
-                  >
-                    <option value="" disabled>Choose a Distributor…</option>
-                    {distributors.map((d) => (
-                      <option key={d.id} value={d.distributorId || d.id}>
-                        {d.fullName} (@{d.username})
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-              <div className="form-field full">
-                <label>Shop Name</label>
-                <input className="input" required value={shopName} onChange={(e) => setShopName(e.target.value)} />
-              </div>
-              <div className="form-field">
-                <label>Owner Name</label>
-                <input className="input" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-              </div>
-              <div className="form-field">
-                <label>Mobile (10 digits)</label>
-                <input
-                  className="input"
-                  required
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                />
-              </div>
-              <div className="form-field">
-                <label>Username</label>
-                <input className="input" required minLength={3} value={username} onChange={(e) => setUsername(e.target.value)} />
-              </div>
-              <div className="form-field">
-                <label>Initial Password (min 8)</label>
-                <input className="input" required type="password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
-              </div>
-              <div className="form-field">
-                <label>City</label>
-                <input className="input" value={city} onChange={(e) => setCity(e.target.value)} />
-              </div>
-              <div className="form-field">
-                <label>Commission Profile</label>
-                <select
-                  className="select"
-                  value={assignedProfileId}
-                  onChange={(e) => setAssignedProfileId(e.target.value)}
-                >
-                  <option value="">Use Tenant Default</option>
-                  {profiles.map((p) => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowCreateRetailer(false)}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
-                <Plus size={15} /> Create Retailer
-              </button>
-            </div>
-          </form>
-        </Modal>
-      ) : null}
 
       {showCreateDist ? (
         <Modal title="Onboard Distributor" onClose={() => setShowCreateDist(false)}>

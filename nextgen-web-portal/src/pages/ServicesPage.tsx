@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight,
   CheckCircle2,
@@ -23,6 +23,7 @@ import {
   sendOtp,
 } from '../api/portal'
 import { ApiError } from '../api/client'
+import { useAuth } from '../auth/AuthContext'
 import { useBranding } from '../auth/BrandingContext'
 import { inr, Modal, NextGenLogo, StatusBadge } from '../components'
 import type {
@@ -54,7 +55,9 @@ const BBPS_POPULAR_BILLERS = ['BESCOM', 'MSEDCL', 'TPDDL', 'TATA_POWER', 'BWSSB'
 
 export function ServicesPage() {
   const [searchParams] = useSearchParams()
+  const { user } = useAuth()
   const { branding } = useBranding()
+  const isRetailerAccount = user?.role === 'RETAILER' || user?.role === 'STAFF'
 
   const initialTab = (searchParams.get('tab') as ServiceTab) || 'MOBILE'
   const [tab, setTab] = useState<ServiceTab>(
@@ -92,13 +95,52 @@ export function ServicesPage() {
   const [otpHint, setOtpHint] = useState<string | null>(null)
 
   useEffect(() => {
+    if (!isRetailerAccount) return
     void fetchTpinStatus()
       .then((s) => setHasTpin(s.hasTpin))
       .catch(() => setHasTpin(false))
     if (tab === 'MOBILE' || tab === 'DTH') {
       void loadPlansFor(operatorId, detectedCircle || 'ALL', currentTxnType())
     }
-  }, [])
+  }, [isRetailerAccount])
+
+  if (!isRetailerAccount) {
+    return (
+      <div>
+        <div className="page-header">
+          <div>
+            <h1>Retailer Account Required</h1>
+            <p>Recharges, Bill Payments, and Money Transfers are available exclusively inside Retailer IDs.</p>
+          </div>
+        </div>
+        <section className="panel" style={{ maxWidth: 620 }}>
+          <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'flex-start' }}>
+            <div className="stat-icon purple" style={{ flexShrink: 0 }}>
+              <ShieldCheck size={20} />
+            </div>
+            <div>
+              <h2 style={{ margin: '0 0 0.4rem', fontFamily: 'var(--font-display)', fontSize: '1.05rem' }}>
+                {user?.role === 'DISTRIBUTOR'
+                  ? 'Distributors Manage Network & Stock'
+                  : 'Admins Manage Tenant Distributors & Commission'}
+              </h2>
+              <p style={{ margin: '0 0 1rem', fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                {user?.role === 'DISTRIBUTOR'
+                  ? 'To keep accounting and commission margins accurate, Distributor accounts cannot initiate direct recharges. Open a Retailer ID under your Distributor Network and sign in to that Retailer account to process recharges.'
+                  : 'Tenant Admin accounts manage Distributors, Commission Engines, and Branding. Recharges are only initiated from Retailer accounts.'}
+              </p>
+              <Link
+                to={user?.role === 'DISTRIBUTOR' ? '/distributor' : '/admin/network'}
+                className="btn btn-primary"
+              >
+                {user?.role === 'DISTRIBUTOR' ? 'Go to Distributor Network' : 'Go to Admin Network'}
+              </Link>
+            </div>
+          </div>
+        </section>
+      </div>
+    )
+  }
 
   function currentTxnType() {
     if (tab === 'MOBILE') return 'RECHARGE_MOBILE'
