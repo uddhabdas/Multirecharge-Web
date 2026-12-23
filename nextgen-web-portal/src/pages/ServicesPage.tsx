@@ -105,12 +105,12 @@ export function ServicesPage() {
       return
     }
     const timer = setTimeout(() => {
-      previewCommission(currentTxnType(), num)
+      previewCommission(currentTxnType(), num, operatorId)
         .then(setPreview)
         .catch(() => undefined)
     }, 300)
     return () => clearTimeout(timer)
-  }, [amount, tab, bbpsType])
+  }, [amount, tab, bbpsType, operatorId])
 
   function switchTab(next: ServiceTab) {
     setTab(next)
@@ -205,7 +205,7 @@ export function ServicesPage() {
     }
     setError(null)
     try {
-      const p = await previewCommission(currentTxnType(), num)
+      const p = await previewCommission(currentTxnType(), num, operatorId)
       setPreview(p)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Preview failed')

@@ -8,6 +8,8 @@ import {
   LogOut,
   Menu,
   Network,
+  Palette,
+  Percent,
   ReceiptText,
   Search,
   Send,
@@ -51,6 +53,7 @@ export function PortalLayout() {
     }
   }, [location.pathname])
 
+  const isAdmin = user?.role === 'ADMIN'
   const isDistributor = user?.role === 'DISTRIBUTOR'
   const initials = (user?.fullName || user?.username || 'NP')
     .split(' ')
@@ -181,6 +184,41 @@ export function PortalLayout() {
               <span>Transactions</span>
             </span>
           </NavLink>
+
+          {isAdmin ? (
+            <>
+              <NavLink
+                to="/admin/network"
+                onClick={() => setDrawerOpen(false)}
+                className={({ isActive }) => (isActive ? 'active' : undefined)}
+              >
+                <span className="nav-link-inner">
+                  <Network size={17} />
+                  <span>Network &amp; Funds</span>
+                </span>
+              </NavLink>
+              <NavLink
+                to="/admin/commission"
+                onClick={() => setDrawerOpen(false)}
+                className={({ isActive }) => (isActive ? 'active' : undefined)}
+              >
+                <span className="nav-link-inner">
+                  <Percent size={17} />
+                  <span>Commission Engine</span>
+                </span>
+              </NavLink>
+              <NavLink
+                to="/admin/settings"
+                onClick={() => setDrawerOpen(false)}
+                className={({ isActive }) => (isActive ? 'active' : undefined)}
+              >
+                <span className="nav-link-inner">
+                  <Palette size={17} />
+                  <span>Branding &amp; Rules</span>
+                </span>
+              </NavLink>
+            </>
+          ) : null}
 
           {isDistributor ? (
             <NavLink

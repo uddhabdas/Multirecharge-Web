@@ -16,6 +16,9 @@ import { TransactionsPage } from './pages/TransactionsPage'
 import { DistributorPage } from './pages/DistributorPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { SupportKycPage } from './pages/SupportKycPage'
+import { AdminNetworkPage } from './pages/AdminNetworkPage'
+import { AdminCommissionPage } from './pages/AdminCommissionPage'
+import { AdminSettingsPage } from './pages/AdminSettingsPage'
 
 export default function App() {
   useEffect(() => {
@@ -42,6 +45,9 @@ export default function App() {
                 <Route path="wallet" element={<WalletPage />} />
                 <Route path="transactions" element={<TransactionsPage />} />
                 <Route path="distributor" element={<DistributorPage />} />
+                <Route path="admin/network" element={<AdminNetworkPage />} />
+                <Route path="admin/commission" element={<AdminCommissionPage />} />
+                <Route path="admin/settings" element={<AdminSettingsPage />} />
                 <Route path="support" element={<SupportKycPage />} />
                 <Route path="profile" element={<ProfilePage />} />
               </Route>

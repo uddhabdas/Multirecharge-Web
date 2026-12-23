@@ -1,4 +1,4 @@
-export type Role = 'SUPER_ADMIN' | 'DISTRIBUTOR' | 'RETAILER' | 'STAFF'
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'DISTRIBUTOR' | 'RETAILER' | 'STAFF'
 
 export interface ApiResponse<T> {
   success: boolean
@@ -160,18 +160,76 @@ export interface FundRequestItem {
 export interface RetailerItem {
   id: string
   tenantId: string
-  distributorId: string
+  distributorId?: string | null
   ownerUserId: string
   shopName: string
   shopCity?: string
   shopState?: string
   contactMobile?: string
   contactEmail?: string
+  commissionProfileId?: string | null
   status: string
   kycVerified: boolean
   walletBalance: number
   availableBalance: number
   createdAt: string
+}
+
+export interface AdminDashboard {
+  totalTenants: number
+  activeTenants: number
+  totalUsers: number
+  todayTransactionCount: number
+  todayVolume: number
+  pendingTransactionCount: number
+  failedTransactionCount: number
+  pendingFundRequestCount: number
+  totalPlatformWalletBalance: number
+}
+
+export interface UserSummary {
+  id: string
+  tenantId: string
+  username: string
+  email?: string
+  fullName: string
+  mobile?: string
+  role: Role
+  status: string
+  distributorId?: string | null
+  retailerId?: string | null
+  createdAt: string
+}
+
+export interface CommissionRule {
+  description?: string
+  services?: string[]
+  operators?: string[]
+  minAmount?: number
+  maxAmount?: number
+  retailerPercent?: number
+  distributorPercent?: number
+  retailerFixed?: number
+}
+
+export interface CommissionProfile {
+  id: string
+  tenantId: string
+  name: string
+  description?: string
+  profileType: string
+  rules: CommissionRule[]
+  isDefault: boolean
+  createdAt: string
+}
+
+export interface ServiceConfigItem {
+  tenantId: string
+  serviceModule: string
+  platformEnabled: boolean
+  tenantEnabled: boolean
+  defaultProviderId?: string
+  riskRules?: Array<Record<string, unknown>>
 }
 
 export interface NotificationItem {

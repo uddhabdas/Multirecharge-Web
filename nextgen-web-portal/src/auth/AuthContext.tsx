@@ -65,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStoredAuth(resp.accessToken, JSON.stringify(nextUser))
     setToken(resp.accessToken)
     setUser(nextUser)
-    if (resp.role === 'RETAILER' || resp.role === 'DISTRIBUTOR') {
+    if (resp.role === 'RETAILER' || resp.role === 'DISTRIBUTOR' || resp.role === 'ADMIN') {
       void initPushNotifications()
     }
   }, [])

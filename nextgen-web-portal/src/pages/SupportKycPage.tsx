@@ -27,7 +27,7 @@ const DOC_TYPES: { value: KycDocType; label: string }[] = [
 
 export function SupportKycPage() {
   const { user } = useAuth()
-  const isDistributor = user?.role === 'DISTRIBUTOR' || user?.role === 'SUPER_ADMIN'
+  const isDistributor = user?.role === 'DISTRIBUTOR' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN'
 
   const [tab, setTab] = useState<'tickets' | 'kyc'>('tickets')
   const [tickets, setTickets] = useState<SupportTicketItem[]>([])

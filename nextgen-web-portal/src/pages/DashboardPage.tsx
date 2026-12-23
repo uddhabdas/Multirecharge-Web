@@ -21,6 +21,7 @@ import {
   Zap,
 } from 'lucide-react'
 import {
+  fetchAdminDashboard,
   fetchDistributorDashboard,
   fetchRetailerDashboard,
   listNotifications,
@@ -29,6 +30,7 @@ import {
 import { useAuth } from '../auth/AuthContext'
 import { inr, StatCard, StatusBadge } from '../components'
 import type {
+  AdminDashboard,
   DistributorDashboard,
   NotificationItem,
   RetailerDashboard,
@@ -37,7 +39,9 @@ import type {
 
 export function DashboardPage() {
   const { user } = useAuth()
+  const isAdmin = user?.role === 'ADMIN'
   const isDistributor = user?.role === 'DISTRIBUTOR'
+  const [adminData, setAdminData] = useState<AdminDashboard | null>(null)
   const [retData, setRetData] = useState<RetailerDashboard | null>(null)
   const [distData, setDistData] = useState<DistributorDashboard | null>(null)
   const [recent, setRecent] = useState<TransactionItem[]>([])
@@ -47,9 +51,11 @@ export function DashboardPage() {
 
   useEffect(() => {
     let alive = true
-    const dashPromise = isDistributor
-      ? fetchDistributorDashboard().then((d) => alive && setDistData(d))
-      : fetchRetailerDashboard().then((d) => alive && setRetData(d))
+    const dashPromise = isAdmin
+      ? fetchAdminDashboard().then((d) => alive && setAdminData(d))
+      : isDistributor
+        ? fetchDistributorDashboard().then((d) => alive && setDistData(d))
+        : fetchRetailerDashboard().then((d) => alive && setRetData(d))
 
     Promise.all([
       dashPromise,
@@ -62,7 +68,7 @@ export function DashboardPage() {
     return () => {
       alive = false
     }
-  }, [isDistributor])
+  }, [isAdmin, isDistributor])
 
   const wallet = isDistributor ? distData?.wallet : retData?.wallet
   const today = isDistributor ? distData?.today : retData?.today
@@ -72,6 +78,39 @@ export function DashboardPage() {
     <div>
       {error ? <div className="error-box">{error}</div> : null}
 
+      {isAdmin ? (
+        <div className="grid-stats" style={{ marginBottom: '1.2rem' }}>
+          <StatCard
+            label="Tenant Today Volume"
+            value={adminData ? inr(adminData.todayVolume) : '—'}
+            sub={`${adminData?.todayTransactionCount ?? 0} successful txns`}
+            icon={<TrendingUp size={18} />}
+            tone="purple"
+          />
+          <StatCard
+            label="Total Network Users"
+            value={adminData?.totalUsers ?? '—'}
+            sub="Distributors, Retailers & Staff"
+            icon={<Users size={18} />}
+            tone="gold"
+          />
+          <StatCard
+            label="Tenant Wallet Liability"
+            value={adminData ? inr(adminData.totalPlatformWalletBalance) : '—'}
+            sub={`${adminData?.pendingFundRequestCount ?? 0} pending fund requests`}
+            icon={<Wallet size={18} />}
+            tone="green"
+          />
+          <StatCard
+            label="Pending / Failed Today"
+            value={`${adminData?.pendingTransactionCount ?? 0} / ${adminData?.failedTransactionCount ?? 0}`}
+            icon={<Percent size={18} />}
+            tone="magenta"
+          />
+        </div>
+      ) : null}
+
+      {!isAdmin ? (
       <div className="grid-dashboard-top">
         <div className="wallet-hero">
           <div style={{ position: 'relative', zIndex: 1 }}>
@@ -136,6 +175,7 @@ export function DashboardPage() {
           </div>
         </div>
       </div>
+      ) : null}
 
       <div className="mobile-only" style={{ marginBottom: '1rem' }}>
         <div className="mobile-services-4">
@@ -187,6 +227,7 @@ export function DashboardPage() {
         </div>
       </div>
 
+      {!isAdmin ? (
       <div className={isDistributor ? 'grid-stats-5 desktop-only' : 'grid-stats desktop-only'}>
         <StatCard
           label="Total Transactions"
@@ -222,6 +263,7 @@ export function DashboardPage() {
           />
         ) : null}
       </div>
+      ) : null}
 
       <div style={{ marginBottom: '0.65rem', fontFamily: 'var(--font-display)', fontSize: '0.96rem', fontWeight: 600 }}>
         Quick Actions
@@ -247,6 +289,18 @@ export function DashboardPage() {
           <div className="stat-icon gold"><Plus size={18} /></div>
           <span>Add Money</span>
         </Link>
+        {isAdmin ? (
+          <>
+            <Link to="/admin/network" className="quick-action-card">
+              <div className="stat-icon purple"><Network size={18} /></div>
+              <span>Manage Network</span>
+            </Link>
+            <Link to="/admin/commission" className="quick-action-card">
+              <div className="stat-icon gold"><Percent size={18} /></div>
+              <span>Commission Engine</span>
+            </Link>
+          </>
+        ) : null}
         {isDistributor ? (
           <Link to="/distributor" className="quick-action-card">
             <div className="stat-icon purple"><UserPlus size={18} /></div>

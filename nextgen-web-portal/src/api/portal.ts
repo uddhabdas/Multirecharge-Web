@@ -6,9 +6,12 @@ import {
 } from './client'
 import { resolveApiBaseUrl } from '../native/platform'
 import type {
+  AdminDashboard,
   ApiResponse,
   BillFetchResult,
   CommissionPreview,
+  CommissionProfile,
+  CommissionRule,
   DistributorDashboard,
   FundRequestItem,
   KycDocType,
@@ -23,12 +26,14 @@ import type {
   RechargePlan,
   RetailerDashboard,
   RetailerItem,
+  ServiceConfigItem,
   SupportTicketItem,
   TenantBranding,
   TicketCategory,
   TicketStatus,
   TpinStatus,
   TransactionItem,
+  UserSummary,
   WalletDto,
 } from '../types/api'
 
@@ -85,10 +90,10 @@ export function fetchLedger(walletId: string, page = 0, size = 25) {
   )
 }
 
-export function previewCommission(transactionType: string, amount: number) {
+export function previewCommission(transactionType: string, amount: number, operatorId?: string) {
   return apiRequest<CommissionPreview>('/v1/commission/preview', {
     method: 'POST',
-    body: JSON.stringify({ transactionType, amount }),
+    body: JSON.stringify({ transactionType, operatorId, amount }),
   })
 }
 
@@ -179,6 +184,8 @@ export function createRetailer(payload: {
   contactEmail?: string
   shopCity?: string
   shopState?: string
+  distributorId?: string
+  commissionProfileId?: string
 }) {
   return apiRequest<RetailerItem>('/v1/retailers', {
     method: 'POST',
@@ -186,10 +193,17 @@ export function createRetailer(payload: {
   })
 }
 
-export function updateRetailerStatus(id: string, status: 'ACTIVE' | 'SUSPENDED') {
+export function updateRetailerStatus(id: string, status: 'ACTIVE' | 'SUSPENDED' | 'LOCKED') {
   return apiRequest<RetailerItem>(`/v1/retailers/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
+  })
+}
+
+export function assignRetailerCommissionProfile(retailerId: string, commissionProfileId: string | null) {
+  return apiRequest<RetailerItem>(`/v1/retailers/${retailerId}/commission-profile`, {
+    method: 'PATCH',
+    body: JSON.stringify({ commissionProfileId }),
   })
 }
 
@@ -382,4 +396,124 @@ export function rejectKycDocument(id: string, reason: string) {
     method: 'POST',
     body: JSON.stringify({ reason }),
   })
+}
+
+export function fetchAdminDashboard() {
+  return apiRequest<AdminDashboard>('/v1/dashboard/admin')
+}
+
+export function listTenantUsers(params: { role?: string; search?: string; page?: number; size?: number } = {}) {
+  const q = new URLSearchParams({
+    page: String(params.page ?? 0),
+    size: String(params.size ?? 50),
+  })
+  if (params.role) q.set('role', params.role)
+  if (params.search) q.set('search', params.search)
+  return apiRequest<PageResponse<UserSummary>>(`/v1/users?${q.toString()}`)
+}
+
+export function createTenantUser(payload: {
+  username: string
+  password: string
+  fullName: string
+  mobile?: string
+  email?: string
+  role: 'DISTRIBUTOR' | 'RETAILER' | 'STAFF' | 'ADMIN'
+}) {
+  return apiRequest<UserSummary>('/v1/users', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateUserStatus(userId: string, status: 'ACTIVE' | 'INACTIVE' | 'LOCKED') {
+  return apiRequest<UserSummary>(`/v1/users/${userId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
+}
+
+export function adminTopupWallet(payload: {
+  ownerType: 'RETAILER' | 'DISTRIBUTOR' | 'USER'
+  ownerId: string
+  amount: number
+  narration?: string
+  referenceNumber?: string
+}) {
+  return apiRequest<Record<string, unknown>>('/v1/wallets/topup', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function listCommissionProfiles() {
+  return apiRequest<CommissionProfile[]>('/v1/commission/profiles')
+}
+
+export function createCommissionProfile(payload: {
+  name: string
+  description?: string
+  profileType?: string
+  rules: CommissionRule[]
+  isDefault: boolean
+}) {
+  return apiRequest<CommissionProfile>('/v1/commission/profiles', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateCommissionProfile(
+  id: string,
+  payload: {
+    name: string
+    description?: string
+    profileType?: string
+    rules: CommissionRule[]
+    isDefault: boolean
+  },
+) {
+  return apiRequest<CommissionProfile>(`/v1/commission/profiles/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function deleteCommissionProfile(id: string) {
+  return apiRequest<void>(`/v1/commission/profiles/${id}`, { method: 'DELETE' })
+}
+
+export function updateTenantBranding(
+  tenantId: string,
+  payload: {
+    brandName?: string
+    businessName?: string
+    logoUrl?: string
+    primaryColor?: string
+    secondaryColor?: string
+    contactEmail?: string
+    contactPhone?: string
+  },
+) {
+  return apiRequest<Record<string, unknown>>(`/v1/tenants/${encodeURIComponent(tenantId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function listServiceConfigs() {
+  return apiRequest<ServiceConfigItem[]>('/v1/providers/services')
+}
+
+export function updateServiceConfig(
+  serviceModule: string,
+  payload: { tenantEnabled?: boolean; riskRules?: Array<Record<string, unknown>> },
+) {
+  return apiRequest<ServiceConfigItem>(
+    `/v1/providers/services/${encodeURIComponent(serviceModule)}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+  )
 }
