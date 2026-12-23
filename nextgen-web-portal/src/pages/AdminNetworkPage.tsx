@@ -572,10 +572,20 @@ export function AdminNetworkPage() {
           <form onSubmit={handleCreateRetailer}>
             <div className="form-grid">
               <div className="form-field full">
-                <label>Assign Distributor (Required — Strict Hierarchy)</label>
+                <label>Assign Distributor <span style={{ color: 'var(--danger)' }}>*</span></label>
                 {distributors.length === 0 ? (
-                  <div className="error-box" style={{ marginBottom: 0 }}>
-                    No Distributor found. Create an In-House Distributor using "+ New Distributor" first so hierarchy stays consistent.
+                  <div className="helper-inline-warn" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span>Create an in-house Distributor account first to organize retailers cleanly.</span>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        setShowCreateRetailer(false)
+                        setShowCreateDist(true)
+                      }}
+                    >
+                      + Create Distributor
+                    </button>
                   </div>
                 ) : (
                   <select
@@ -584,10 +594,10 @@ export function AdminNetworkPage() {
                     value={assignedDistributorId}
                     onChange={(e) => setAssignedDistributorId(e.target.value)}
                   >
-                    <option value="" disabled>Select Distributor…</option>
+                    <option value="" disabled>Choose a Distributor…</option>
                     {distributors.map((d) => (
                       <option key={d.id} value={d.distributorId || d.id}>
-                        Distributor: {d.fullName} (@{d.username})
+                        {d.fullName} (@{d.username})
                       </option>
                     ))}
                   </select>
@@ -700,44 +710,50 @@ export function AdminNetworkPage() {
               <label>UTR / Bank Reference (Optional)</label>
               <input className="input" value={topupRef} onChange={(e) => setTopupRef(e.target.value)} placeholder="NEFT / IMPS ref" />
             </div>
-            {hasTpin ? (
-              <div className="form-field" style={{ marginBottom: '0.8rem' }}>
-                <label>Admin T-PIN</label>
-                <input
-                  className="input"
-                  required
-                  type="password"
-                  inputMode="numeric"
-                  minLength={4}
-                  maxLength={6}
-                  value={creditTpin}
-                  onChange={(e) => setCreditTpin(e.target.value)}
-                  placeholder="4-6 digit T-PIN"
-                />
-              </div>
-            ) : null}
-            <div className="form-field">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <label style={{ margin: 0 }}>Credit Grant OTP</label>
+            <div className="security-verify-box" style={{ marginTop: '0.8rem' }}>
+              <div className="security-verify-header">
+                <span className="security-verify-title">
+                  <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
+                  Security Authorization
+                </span>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendCreditOtp()}>
                   Send OTP
                 </button>
               </div>
+              {hasTpin ? (
+                <div className="form-field" style={{ marginBottom: '0.65rem' }}>
+                  <label>Transaction PIN (T-PIN)</label>
+                  <input
+                    className="input"
+                    required
+                    type="password"
+                    inputMode="numeric"
+                    minLength={4}
+                    maxLength={6}
+                    value={creditTpin}
+                    onChange={(e) => setCreditTpin(e.target.value)}
+                    placeholder="Enter 4–6 digit T-PIN"
+                  />
+                </div>
+              ) : null}
               {creditOtpHint ? (
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
                   {creditOtpHint}
                 </div>
               ) : null}
-              <input
-                className="input"
-                required
-                inputMode="numeric"
-                minLength={6}
-                maxLength={6}
-                value={creditOtp}
-                onChange={(e) => setCreditOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="Enter 6-digit OTP"
-              />
+              <div className="form-field">
+                <label>Verification OTP</label>
+                <input
+                  className="input"
+                  required
+                  inputMode="numeric"
+                  minLength={6}
+                  maxLength={6}
+                  value={creditOtp}
+                  onChange={(e) => setCreditOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter 6-digit OTP"
+                />
+              </div>
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setTopupTarget(null)}>Cancel</button>
@@ -753,44 +769,50 @@ export function AdminNetworkPage() {
             <p style={{ marginTop: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
               Enter your Credit Grant OTP{hasTpin ? ' & T-PIN' : ''} to release balance to this requester.
             </p>
-            {hasTpin ? (
-              <div className="form-field" style={{ marginBottom: '0.8rem' }}>
-                <label>Admin T-PIN</label>
-                <input
-                  className="input"
-                  required
-                  type="password"
-                  inputMode="numeric"
-                  minLength={4}
-                  maxLength={6}
-                  value={creditTpin}
-                  onChange={(e) => setCreditTpin(e.target.value)}
-                  placeholder="4-6 digit T-PIN"
-                />
-              </div>
-            ) : null}
-            <div className="form-field">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <label style={{ margin: 0 }}>Credit Grant OTP</label>
+            <div className="security-verify-box" style={{ marginTop: '0.8rem' }}>
+              <div className="security-verify-header">
+                <span className="security-verify-title">
+                  <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
+                  Security Authorization
+                </span>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendCreditOtp()}>
                   Send OTP
                 </button>
               </div>
+              {hasTpin ? (
+                <div className="form-field" style={{ marginBottom: '0.65rem' }}>
+                  <label>Transaction PIN (T-PIN)</label>
+                  <input
+                    className="input"
+                    required
+                    type="password"
+                    inputMode="numeric"
+                    minLength={4}
+                    maxLength={6}
+                    value={creditTpin}
+                    onChange={(e) => setCreditTpin(e.target.value)}
+                    placeholder="Enter 4–6 digit T-PIN"
+                  />
+                </div>
+              ) : null}
               {creditOtpHint ? (
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
                   {creditOtpHint}
                 </div>
               ) : null}
-              <input
-                className="input"
-                required
-                inputMode="numeric"
-                minLength={6}
-                maxLength={6}
-                value={creditOtp}
-                onChange={(e) => setCreditOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="Enter 6-digit OTP"
-              />
+              <div className="form-field">
+                <label>Verification OTP</label>
+                <input
+                  className="input"
+                  required
+                  inputMode="numeric"
+                  minLength={6}
+                  maxLength={6}
+                  value={creditOtp}
+                  onChange={(e) => setCreditOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter 6-digit OTP"
+                />
+              </div>
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setApproveFrTarget(null)}>Cancel</button>

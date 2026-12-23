@@ -570,39 +570,44 @@ export function UsersPage() {
                 />
               </div>
               <div className="form-field full">
-                <label>Super Admin T-PIN (if set)</label>
-                <input
-                  className="input"
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={topupTpin}
-                  onChange={(e) => setTopupTpin(e.target.value)}
-                  placeholder="Optional unless T-PIN configured"
-                />
-              </div>
-              <div className="form-field full">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <label style={{ margin: 0 }}>Credit Grant OTP</label>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendTopupOtp()}>
-                    Send OTP
-                  </button>
-                </div>
-                {topupOtpHint ? (
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
-                    {topupOtpHint}
+                <div className="security-verify-box" style={{ marginBottom: 0 }}>
+                  <div className="security-verify-header">
+                    <span className="security-verify-title">Security Verification</span>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendTopupOtp()}>
+                      Send OTP
+                    </button>
                   </div>
-                ) : null}
-                <input
-                  className="input"
-                  required
-                  inputMode="numeric"
-                  minLength={6}
-                  maxLength={6}
-                  value={topupOtp}
-                  onChange={(e) => setTopupOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Enter 6-digit OTP"
-                />
+                  <div className="form-field" style={{ marginBottom: '0.65rem' }}>
+                    <label>Transaction PIN (T-PIN)</label>
+                    <input
+                      className="input"
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={topupTpin}
+                      onChange={(e) => setTopupTpin(e.target.value)}
+                      placeholder="Enter T-PIN if enabled on your account"
+                    />
+                  </div>
+                  {topupOtpHint ? (
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
+                      {topupOtpHint}
+                    </div>
+                  ) : null}
+                  <div className="form-field">
+                    <label>Verification OTP</label>
+                    <input
+                      className="input"
+                      required
+                      inputMode="numeric"
+                      minLength={6}
+                      maxLength={6}
+                      value={topupOtp}
+                      onChange={(e) => setTopupOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Enter 6-digit OTP"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
             <div className="modal-actions">

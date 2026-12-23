@@ -203,7 +203,11 @@ export function LoginPage() {
           </p>
         </div>
 
-        {error ? <div className="error-box">{error}</div> : null}
+        {error ? (
+          <div className={error.toLowerCase().includes('distributor') || error.toLowerCase().includes('locked') ? 'helper-inline-warn' : 'error-box'} style={{ marginBottom: '0.9rem' }}>
+            {error}
+          </div>
+        ) : null}
 
         {showTenantInput ? (
           <div className="form-field" style={{ marginBottom: '0.9rem' }}>

@@ -1,8 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   ArrowRight,
+  CheckCircle2,
   Printer,
+  Search,
   Send,
   Share2,
   ShieldCheck,
@@ -48,6 +50,8 @@ const BBPS_TYPES = [
   { label: 'Broadband / Internet', value: 'BBPS_INTERNET' },
 ]
 
+const BBPS_POPULAR_BILLERS = ['BESCOM', 'MSEDCL', 'TPDDL', 'TATA_POWER', 'BWSSB', 'MGL']
+
 export function ServicesPage() {
   const [searchParams] = useSearchParams()
   const { branding } = useBranding()
@@ -74,9 +78,12 @@ export function ServicesPage() {
   const [detectedCircle, setDetectedCircle] = useState('')
   const [plans, setPlans] = useState<RechargePlan[]>([])
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null)
+  const [planCategory, setPlanCategory] = useState<string>('ALL')
+  const [planSearch, setPlanSearch] = useState('')
   const [loadingPlans, setLoadingPlans] = useState(false)
   const [billInfo, setBillInfo] = useState<BillFetchResult | null>(null)
   const [fetchingBill, setFetchingBill] = useState(false)
+  const plansPanelRef = useRef<HTMLElement | null>(null)
 
   const [hasTpin, setHasTpin] = useState(false)
   const [tpin, setTpin] = useState('')
@@ -88,6 +95,9 @@ export function ServicesPage() {
     void fetchTpinStatus()
       .then((s) => setHasTpin(s.hasTpin))
       .catch(() => setHasTpin(false))
+    if (tab === 'MOBILE' || tab === 'DTH') {
+      void loadPlansFor(operatorId, detectedCircle || 'ALL', currentTxnType())
+    }
   }, [])
 
   function currentTxnType() {
@@ -116,6 +126,8 @@ export function ServicesPage() {
     setPreview(null)
     setPlans([])
     setSelectedPlanId(null)
+    setPlanCategory('ALL')
+    setPlanSearch('')
     setAmount('')
     setBillInfo(null)
     setDetectedCircle('')
@@ -123,28 +135,70 @@ export function ServicesPage() {
     setOtp('')
     setOtpHint(null)
     setError(null)
-    if (next === 'MOBILE') setOperatorId('JIO')
-    else if (next === 'DTH') {
+    if (next === 'MOBILE') {
+      setOperatorId('JIO')
+      void loadPlansFor('JIO', 'ALL', 'RECHARGE_MOBILE')
+    } else if (next === 'DTH') {
       setOperatorId('TATA_PLAY')
       void loadPlansFor('TATA_PLAY', 'ALL', 'RECHARGE_DTH')
-    }
-    else if (next === 'BBPS') setOperatorId('BESCOM')
+    } else if (next === 'BBPS') setOperatorId('BESCOM')
     else setOperatorId('IMPS')
   }
 
   async function loadPlansFor(op: string, circle: string, type: string) {
     setLoadingPlans(true)
     setSelectedPlanId(null)
-    setAmount('')
+    setPlanCategory('ALL')
     try {
       const res = await fetchPlans(op, circle || 'ALL', type)
       setPlans(res)
+      if (amount) {
+        const match = res.find((p) => Number(p.amount) === Number(amount))
+        setSelectedPlanId(match ? match.planId : null)
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load plans')
     } finally {
       setLoadingPlans(false)
     }
   }
+
+  function handleAmountChange(rawVal: string) {
+    setAmount(rawVal)
+    setPreview(null)
+    if (tab === 'MOBILE' || tab === 'DTH') {
+      const num = Number(rawVal)
+      const matched = num > 0 ? plans.find((p) => Number(p.amount) === num) : undefined
+      setSelectedPlanId(matched ? matched.planId : null)
+    }
+  }
+
+  const planCategories = useMemo(() => {
+    const set = new Set<string>()
+    for (const p of plans) {
+      if (p.category) set.add(p.category)
+    }
+    return ['ALL', ...Array.from(set)]
+  }, [plans])
+
+  const filteredPlans = useMemo(() => {
+    const q = (planSearch || (tab === 'MOBILE' || tab === 'DTH' ? amount : '')).trim().toLowerCase()
+    return plans.filter((p) => {
+      if (planCategory !== 'ALL' && p.category !== planCategory) return false
+      if (!q) return true
+      return (
+        String(p.amount).includes(q) ||
+        (p.description || '').toLowerCase().includes(q) ||
+        (p.dataBenefit || '').toLowerCase().includes(q) ||
+        (p.validity || '').toLowerCase().includes(q)
+      )
+    })
+  }, [plans, planCategory, planSearch, amount, tab])
+
+  const matchedPlan = useMemo(
+    () => (selectedPlanId ? plans.find((p) => p.planId === selectedPlanId) ?? null : null),
+    [plans, selectedPlanId],
+  )
 
   async function handleDetectOperator(numOverride?: string) {
     const mobile = (numOverride ?? accountNumber).replace(/\D/g, '')
@@ -225,12 +279,17 @@ export function ServicesPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if ((tab === 'MOBILE' || tab === 'DTH') && !selectedPlanId) {
-      setError(`Please select a ${operatorId} plan first (manual amount entry is disabled).`)
+    if ((tab === 'MOBILE' || tab === 'DTH') && !matchedPlan) {
+      setError(
+        amount
+          ? `No ₹${amount} plan found for ${operatorId}. Please choose an active plan from Browse Plans.`
+          : `Please choose a ${operatorId} plan from Browse Plans to continue.`,
+      )
+      plansPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
       return
     }
     if (tab === 'BBPS' && !billInfo?.billFound) {
-      setError('Please click "Fetch Bill" first to retrieve your live bill amount.')
+      setError('Please fetch your live bill using "Fetch Bill" to verify the due amount.')
       return
     }
     const num = Number(amount)
@@ -465,29 +524,55 @@ export function ServicesPage() {
           ) : null}
 
           {tab === 'BBPS' ? (
-            <div className="form-grid" style={{ marginBottom: '1rem' }}>
-              <div className="form-field">
-                <label>Category</label>
-                <select
-                  className="select"
-                  value={bbpsType}
-                  onChange={(e) => setBbpsType(e.target.value)}
-                >
-                  {BBPS_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
+            <div style={{ marginBottom: '1rem' }}>
+              <div className="form-grid" style={{ marginBottom: '0.65rem' }}>
+                <div className="form-field">
+                  <label>Utility Category</label>
+                  <select
+                    className="select"
+                    value={bbpsType}
+                    onChange={(e) => {
+                      setBbpsType(e.target.value)
+                      setBillInfo(null)
+                      setAmount('')
+                    }}
+                  >
+                    {BBPS_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label>Biller / Board</label>
+                  <input
+                    className="input"
+                    required
+                    value={operatorId}
+                    onChange={(e) => {
+                      setOperatorId(e.target.value)
+                      setBillInfo(null)
+                      setAmount('')
+                    }}
+                  />
+                </div>
               </div>
-              <div className="form-field">
-                <label>Biller / Board Name</label>
-                <input
-                  className="input"
-                  required
-                  value={operatorId}
-                  onChange={(e) => setOperatorId(e.target.value)}
-                />
+              <div className="amount-chips">
+                {BBPS_POPULAR_BILLERS.map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    className={`amount-chip ${operatorId === b ? 'active' : ''}`}
+                    onClick={() => {
+                      setOperatorId(b)
+                      setBillInfo(null)
+                      setAmount('')
+                    }}
+                  >
+                    {b.replace(/_/g, ' ')}
+                  </button>
+                ))}
               </div>
             </div>
           ) : null}
@@ -533,54 +618,64 @@ export function ServicesPage() {
           ) : null}
 
           <div className="form-field" style={{ marginBottom: '0.85rem' }}>
-            <label>
-              {tab === 'DMT'
-                ? 'Transfer Amount (₹)'
-                : tab === 'BBPS'
-                  ? 'Bill Amount (₹) · Auto-locked from Fetched Bill'
-                  : 'Plan Amount (₹) · Select a Plan (Manual Entry Disabled)'}
-            </label>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+              <label style={{ margin: 0 }}>
+                {tab === 'DMT'
+                  ? 'Transfer Amount (₹)'
+                  : tab === 'BBPS'
+                    ? 'Bill Due Amount (₹)'
+                    : 'Plan Amount (₹)'}
+              </label>
+              {tab === 'MOBILE' || tab === 'DTH' ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={loadingPlans}
+                  onClick={() => {
+                    void handleBrowsePlans()
+                    plansPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+                  }}
+                >
+                  <Sparkles size={13} style={{ color: 'var(--accent-gold)' }} />
+                  {loadingPlans ? 'Loading Plans…' : 'Browse Plans'}
+                </button>
+              ) : null}
+            </div>
             <input
               className="input"
               type="number"
               min={1}
               step="0.01"
               required
-              readOnly={tab !== 'DMT'}
+              readOnly={tab === 'BBPS'}
               placeholder={
                 tab === 'DMT'
                   ? 'Enter transfer amount'
                   : tab === 'BBPS'
-                    ? 'Click "Fetch Bill" above to populate bill amount'
-                    : 'Select a recharge plan on the right'
+                    ? 'Click Fetch Bill above to view due amount'
+                    : 'Enter plan amount or select from Browse Plans'
               }
               value={amount}
-              onChange={(e) => {
-                if (tab === 'DMT') setAmount(e.target.value)
-              }}
+              onChange={(e) => handleAmountChange(e.target.value)}
             />
-          </div>
-
-          {tab === 'MOBILE' || tab === 'DTH' ? (
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.9rem' }}>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={loadingPlans}
-                onClick={() => void handleBrowsePlans()}
-              >
-                <Sparkles size={14} style={{ color: 'var(--accent-gold)' }} />
-                {loadingPlans ? 'Loading Plans…' : `Refresh ${operatorId} Plans`}
-              </button>
-              {selectedPlanId ? (
-                <span className="badge badge-info">Plan Locked: ₹{amount}</span>
+            {(tab === 'MOBILE' || tab === 'DTH') && Number(amount) > 0 ? (
+              matchedPlan ? (
+                <div className="helper-inline-ok">
+                  <CheckCircle2 size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                  <strong>Matched {operatorId} Plan:</strong> {matchedPlan.validity} · {matchedPlan.dataBenefit}
+                </div>
               ) : (
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                  {plans.length > 0 ? 'Click a plan card to select amount' : 'Enter number or click Refresh Plans'}
-                </span>
-              )}
-            </div>
-          ) : null}
+                <div className="helper-inline-warn">
+                  No ₹{amount} plan found for {operatorId} — choose a matching plan from <strong>Browse Plans</strong> to proceed.
+                </div>
+              )
+            ) : null}
+            {tab === 'BBPS' && !billInfo?.billFound ? (
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+                Enter Consumer Number and click <strong>Fetch Bill</strong> to verify due amount.
+              </div>
+            ) : null}
+          </div>
 
           {hasTpin ? (
             <div className="form-field" style={{ marginBottom: '0.85rem' }}>
@@ -632,37 +727,104 @@ export function ServicesPage() {
         </form>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {plans.length > 0 ? (
-            <section className="panel">
+          {tab === 'MOBILE' || tab === 'DTH' ? (
+            <section className="panel" ref={plansPanelRef}>
               <div className="panel-header">
-                <h2>{operatorId} Plans</h2>
-                <span className="badge badge-info">{plans.length} plans</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', maxHeight: 280, overflowY: 'auto' }}>
-                {plans.map((p) => (
-                  <button
-                    key={p.planId}
-                    type="button"
-                    className={`plan-card ${selectedPlanId === p.planId ? 'active' : ''}`}
-                    style={{ textAlign: 'left', width: '100%' }}
-                    onClick={() => {
-                      setSelectedPlanId(p.planId)
-                      setAmount(String(p.amount))
-                      setPreview(null)
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1rem' }}>
-                        ₹{p.amount} · {p.validity}
-                      </strong>
-                      <span className="badge badge-info">{p.category}</span>
-                    </div>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                      {p.dataBenefit} · {p.description}
+                <div>
+                  <h2>Browse {operatorId} Plans</h2>
+                  {detectedCircle ? (
+                    <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                      Circle: {detectedCircle}
                     </span>
-                  </button>
-                ))}
+                  ) : null}
+                </div>
+                <span className="badge badge-info">{filteredPlans.length} plans</span>
               </div>
+
+              <div style={{ position: 'relative', marginBottom: '0.65rem' }}>
+                <Search
+                  size={14}
+                  style={{
+                    position: 'absolute',
+                    left: '0.75rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--text-secondary)',
+                  }}
+                />
+                <input
+                  className="input"
+                  placeholder="Search amount, validity or data benefit…"
+                  value={planSearch}
+                  onChange={(e) => setPlanSearch(e.target.value)}
+                  style={{ paddingLeft: '2.15rem' }}
+                />
+              </div>
+
+              {planCategories.length > 1 ? (
+                <div className="amount-chips" style={{ marginBottom: '0.7rem' }}>
+                  {planCategories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      className={`amount-chip ${planCategory === cat ? 'active' : ''}`}
+                      onClick={() => setPlanCategory(cat)}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              {loadingPlans ? (
+                <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', padding: '0.75rem 0' }}>
+                  Fetching live {operatorId} plans…
+                </div>
+              ) : filteredPlans.length === 0 ? (
+                <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', padding: '0.65rem 0' }}>
+                  No plans match your filter.{' '}
+                  {planSearch || planCategory !== 'ALL' ? (
+                    <button
+                      type="button"
+                      style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: 600, padding: 0 }}
+                      onClick={() => {
+                        setPlanSearch('')
+                        setPlanCategory('ALL')
+                      }}
+                    >
+                      Show all {plans.length} plans
+                    </button>
+                  ) : null}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', maxHeight: 310, overflowY: 'auto' }}>
+                  {filteredPlans.map((p) => (
+                    <button
+                      key={p.planId}
+                      type="button"
+                      className={`plan-card ${selectedPlanId === p.planId ? 'active' : ''}`}
+                      style={{ textAlign: 'left', width: '100%' }}
+                      onClick={() => {
+                        setSelectedPlanId(p.planId)
+                        setAmount(String(p.amount))
+                        setPlanSearch('')
+                        setPreview(null)
+                        setError(null)
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.02rem' }}>
+                          ₹{p.amount} · {p.validity}
+                        </strong>
+                        <span className="badge badge-info">{p.category}</span>
+                      </div>
+                      <span style={{ fontSize: '0.79rem', color: 'var(--text-secondary)' }}>
+                        {p.dataBenefit} · {p.description}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </section>
           ) : null}
           <section className="panel">

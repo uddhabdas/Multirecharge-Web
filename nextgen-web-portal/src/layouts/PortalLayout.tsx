@@ -396,18 +396,25 @@ export function PortalLayout() {
 
       {mustResetSecurity ? (
         <Modal
-          title="Mandatory Security Update"
+          title="Complete Security Setup"
           onClose={() => undefined}
           maxWidth={460}
         >
-          <p style={{ marginTop: 0, fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-            Your account was unlocked with temporary credentials. You must manually set a new{' '}
-            <strong>Password</strong> and <strong>Transaction T-PIN</strong> before performing any transactions.
-          </p>
+          <div className="security-verify-box" style={{ display: 'flex', gap: '0.7rem', alignItems: 'flex-start' }}>
+            <div className="stat-icon purple" style={{ flexShrink: 0 }}>
+              <ShieldCheck size={18} />
+            </div>
+            <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              <strong style={{ color: 'var(--text-primary)', display: 'block', marginBottom: 2 }}>
+                Update Temporary Credentials
+              </strong>
+              For your account protection, set a personal password and 4–6 digit Transaction PIN before continuing.
+            </div>
+          </div>
           {resetError ? <div className="error-box">{resetError}</div> : null}
           <form onSubmit={handleForcedSecurityReset}>
             <div className="form-field" style={{ marginBottom: '0.8rem' }}>
-              <label>Current / Temporary Password</label>
+              <label>Temporary Password</label>
               <input
                 className="input"
                 type="password"
@@ -427,13 +434,13 @@ export function PortalLayout() {
                   minLength={8}
                   value={newPw}
                   onChange={(e) => setNewPw(e.target.value)}
-                  placeholder="Enter new strong password"
+                  placeholder="Create a strong password"
                 />
               </div>
             ) : null}
             {user?.mustChangeTpin ? (
               <div className="form-field" style={{ marginBottom: '1rem' }}>
-                <label>New 4-6 Digit T-PIN</label>
+                <label>New Transaction PIN (4–6 digits)</label>
                 <input
                   className="input"
                   type="password"
@@ -444,7 +451,7 @@ export function PortalLayout() {
                   pattern="[0-9]{4,6}"
                   value={newTpin}
                   onChange={(e) => setNewTpin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Enter new numeric T-PIN"
+                  placeholder="Choose your secret T-PIN"
                 />
               </div>
             ) : null}
@@ -454,7 +461,7 @@ export function PortalLayout() {
               </button>
               <button type="submit" className="btn btn-primary" disabled={resetSaving}>
                 <KeyRound size={15} />
-                {resetSaving ? 'Updating…' : 'Save & Continue'}
+                {resetSaving ? 'Saving…' : 'Update & Continue'}
               </button>
             </div>
           </form>

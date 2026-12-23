@@ -5,6 +5,7 @@ import {
   KeyRound,
   Search,
   Send,
+  ShieldCheck,
   UserCheck,
   UserPlus,
   Users,
@@ -525,44 +526,50 @@ export function DistributorPage() {
                 onChange={(e) => setTransferAmount(e.target.value)}
               />
             </div>
-            {hasTpin ? (
-              <div className="form-field" style={{ marginTop: '0.75rem' }}>
-                <label>Transaction PIN (T-PIN)</label>
-                <input
-                  className="input"
-                  required
-                  type="password"
-                  inputMode="numeric"
-                  minLength={4}
-                  maxLength={6}
-                  value={transferTpin}
-                  onChange={(e) => setTransferTpin(e.target.value)}
-                  placeholder="4-6 digit T-PIN"
-                />
-              </div>
-            ) : null}
-            <div className="form-field" style={{ marginTop: '0.75rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <label style={{ margin: 0 }}>Credit Grant OTP</label>
+            <div className="security-verify-box" style={{ marginTop: '0.8rem' }}>
+              <div className="security-verify-header">
+                <span className="security-verify-title">
+                  <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
+                  Transfer Authorization
+                </span>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendCreditOtp()}>
                   Send OTP
                 </button>
               </div>
+              {hasTpin ? (
+                <div className="form-field" style={{ marginBottom: '0.65rem' }}>
+                  <label>Transaction PIN (T-PIN)</label>
+                  <input
+                    className="input"
+                    required
+                    type="password"
+                    inputMode="numeric"
+                    minLength={4}
+                    maxLength={6}
+                    value={transferTpin}
+                    onChange={(e) => setTransferTpin(e.target.value)}
+                    placeholder="Enter 4–6 digit T-PIN"
+                  />
+                </div>
+              ) : null}
               {creditOtpHint ? (
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
                   {creditOtpHint}
                 </div>
               ) : null}
-              <input
-                className="input"
-                required
-                inputMode="numeric"
-                minLength={6}
-                maxLength={6}
-                value={transferOtp}
-                onChange={(e) => setTransferOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="Enter 6-digit OTP"
-              />
+              <div className="form-field">
+                <label>Verification OTP</label>
+                <input
+                  className="input"
+                  required
+                  inputMode="numeric"
+                  minLength={6}
+                  maxLength={6}
+                  value={transferOtp}
+                  onChange={(e) => setTransferOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter 6-digit OTP"
+                />
+              </div>
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setTransferTarget(null)}>
@@ -579,53 +586,55 @@ export function DistributorPage() {
 
       {approveTarget ? (
         <Modal
-          title={`Verify Credit Grant: ${inr(approveTarget.amount)}`}
+          title={`Approve Request: ${inr(approveTarget.amount)}`}
           onClose={() => setApproveTarget(null)}
           maxWidth={430}
         >
           <form onSubmit={handleApproveSubmit}>
-            <p style={{ marginTop: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-              Approving a fund request requires <strong>OTP verification</strong>
-              {hasTpin ? ' and your T-PIN' : ''}.
-            </p>
-            {hasTpin ? (
-              <div className="form-field" style={{ marginBottom: '0.75rem' }}>
-                <label>Transaction PIN (T-PIN)</label>
-                <input
-                  className="input"
-                  required
-                  type="password"
-                  inputMode="numeric"
-                  minLength={4}
-                  maxLength={6}
-                  value={approveTpin}
-                  onChange={(e) => setApproveTpin(e.target.value)}
-                  placeholder="4-6 digit T-PIN"
-                />
-              </div>
-            ) : null}
-            <div className="form-field" style={{ marginBottom: '0.85rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <label style={{ margin: 0 }}>Credit Grant OTP</label>
+            <div className="security-verify-box">
+              <div className="security-verify-header">
+                <span className="security-verify-title">
+                  <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
+                  Credit Authorization
+                </span>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendCreditOtp()}>
                   Send OTP
                 </button>
               </div>
+              {hasTpin ? (
+                <div className="form-field" style={{ marginBottom: '0.65rem' }}>
+                  <label>Transaction PIN (T-PIN)</label>
+                  <input
+                    className="input"
+                    required
+                    type="password"
+                    inputMode="numeric"
+                    minLength={4}
+                    maxLength={6}
+                    value={approveTpin}
+                    onChange={(e) => setApproveTpin(e.target.value)}
+                    placeholder="Enter 4–6 digit T-PIN"
+                  />
+                </div>
+              ) : null}
               {creditOtpHint ? (
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
                   {creditOtpHint}
                 </div>
               ) : null}
-              <input
-                className="input"
-                required
-                inputMode="numeric"
-                minLength={6}
-                maxLength={6}
-                value={approveOtp}
-                onChange={(e) => setApproveOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="Enter 6-digit OTP"
-              />
+              <div className="form-field">
+                <label>Verification OTP</label>
+                <input
+                  className="input"
+                  required
+                  inputMode="numeric"
+                  minLength={6}
+                  maxLength={6}
+                  value={approveOtp}
+                  onChange={(e) => setApproveOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter 6-digit OTP"
+                />
+              </div>
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setApproveTarget(null)}>

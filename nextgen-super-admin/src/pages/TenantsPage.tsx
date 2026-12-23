@@ -318,7 +318,7 @@ export function TenantsPage() {
                             title={t.transactionsDisabledReason || 'Transactions paused'}
                           >
                             <ShieldAlert size={11} style={{ marginRight: 3 }} />
-                            Txns Paused
+                            Service Paused
                           </span>
                         </div>
                       ) : null}
@@ -329,7 +329,7 @@ export function TenantsPage() {
                           ...(t.transactionsEnabled === false
                             ? [
                                 {
-                                  label: 'Re-enable Transactions',
+                                  label: 'Restore Transactions',
                                   icon: <ShieldCheck size={14} />,
                                   onClick: () => void handleReenableTransactions(t),
                                 },

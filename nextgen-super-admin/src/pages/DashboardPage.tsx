@@ -601,38 +601,41 @@ export function DashboardPage() {
               <label>Review Notes</label>
               <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
-            <div className="form-field" style={{ marginBottom: '0.75rem' }}>
-              <label>Super Admin T-PIN (if set)</label>
-              <input
-                className="input"
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                value={creditTpin}
-                onChange={(e) => setCreditTpin(e.target.value)}
-                placeholder="Optional unless T-PIN configured"
-              />
-            </div>
-            <div className="form-field" style={{ marginBottom: '0.85rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <label style={{ margin: 0 }}>Credit Grant OTP</label>
+            <div className="security-verify-box">
+              <div className="security-verify-header">
+                <span className="security-verify-title">Security Verification</span>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleSendOtp()}>
                   Send OTP
                 </button>
               </div>
+              <div className="form-field" style={{ marginBottom: '0.65rem' }}>
+                <label>Transaction PIN (T-PIN)</label>
+                <input
+                  className="input"
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={creditTpin}
+                  onChange={(e) => setCreditTpin(e.target.value)}
+                  placeholder="Enter T-PIN if enabled on your account"
+                />
+              </div>
               {otpHint ? (
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 6 }}>{otpHint}</div>
               ) : null}
-              <input
-                className="input"
-                required
-                inputMode="numeric"
-                minLength={6}
-                maxLength={6}
-                value={creditOtp}
-                onChange={(e) => setCreditOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="Enter 6-digit OTP"
-              />
+              <div className="form-field">
+                <label>Verification OTP</label>
+                <input
+                  className="input"
+                  required
+                  inputMode="numeric"
+                  minLength={6}
+                  maxLength={6}
+                  value={creditOtp}
+                  onChange={(e) => setCreditOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter 6-digit OTP"
+                />
+              </div>
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setConfirmAction(null)}>Cancel</button>
