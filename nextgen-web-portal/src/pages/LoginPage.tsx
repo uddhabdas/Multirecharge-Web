@@ -10,7 +10,7 @@ export function LoginPage() {
   const { isAuthenticated, login } = useAuth()
   const { branding, loadBranding } = useBranding()
   const [tenantId, setTenantId] = useState(getActiveTenantId())
-  const [showTenantInput, setShowTenantInput] = useState(false)
+  const [showTenantInput, setShowTenantInput] = useState(!getActiveTenantId())
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)

@@ -2,7 +2,7 @@ import type { ApiResponse } from '../types/api'
 import { resolveApiBaseUrl } from '../native/platform'
 
 const API_BASE = resolveApiBaseUrl()
-const DEFAULT_TENANT = import.meta.env.VITE_DEFAULT_TENANT_ID || 'demo-tenant'
+const DEFAULT_TENANT = (import.meta.env.VITE_DEFAULT_TENANT_ID || '').trim()
 
 const TOKEN_KEY = 'ng_portal_token'
 const USER_KEY = 'ng_portal_user'
@@ -15,11 +15,20 @@ export function getActiveTenantId(): string {
     localStorage.setItem(TENANT_KEY, fromQuery.trim())
     return fromQuery.trim()
   }
-  return localStorage.getItem(TENANT_KEY) || DEFAULT_TENANT
+  const stored = localStorage.getItem(TENANT_KEY)
+  if (stored && stored.trim()) return stored.trim()
+  if (DEFAULT_TENANT) return DEFAULT_TENANT
+  const host = typeof window !== 'undefined' ? window.location.hostname : ''
+  return host && host !== 'localhost' && host !== '127.0.0.1' ? host : ''
 }
 
 export function setActiveTenantId(tenantId: string) {
-  localStorage.setItem(TENANT_KEY, tenantId.trim() || DEFAULT_TENANT)
+  const val = tenantId.trim()
+  if (val) {
+    localStorage.setItem(TENANT_KEY, val)
+  } else {
+    localStorage.removeItem(TENANT_KEY)
+  }
 }
 
 export function getStoredToken(): string | null {

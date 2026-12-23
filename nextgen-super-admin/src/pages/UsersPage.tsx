@@ -88,7 +88,7 @@ export function UsersPage() {
         setTenants(tList)
         setForm((prev) => ({
           ...prev,
-          tenantId: prev.tenantId || tList[0]?.tenantId || 'demo-tenant',
+          tenantId: prev.tenantId || tList[0]?.tenantId || '',
         }))
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load users')
@@ -111,7 +111,7 @@ export function UsersPage() {
       await createUser(form)
       showToast(`User "${form.username}" created`, 'success')
       setShowCreate(false)
-      setForm({ ...EMPTY_USER, tenantId: tenants[0]?.tenantId || 'demo-tenant' })
+      setForm({ ...EMPTY_USER, tenantId: tenants[0]?.tenantId || '' })
       await load(0)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to create user')

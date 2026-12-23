@@ -360,7 +360,9 @@ export function ServicesPage() {
             ? { ifsc: ifsc.trim().toUpperCase() }
             : billInfo
               ? { billNumber: billInfo.billNumber, customerName: billInfo.customerName }
-              : undefined,
+              : detectedCircle
+                ? { circle: detectedCircle }
+                : undefined,
       })
       setReceipt(tx)
       setPreview(null)

@@ -58,7 +58,7 @@ export function ProvidersPage() {
         const defaultTenant =
           tList.find((t) => t.tenantId !== 'nextgen-super-admin')?.tenantId ||
           tList[0]?.tenantId ||
-          'demo-tenant'
+          ''
         setSelectedTenant(defaultTenant)
       })
       .catch((e: Error) => alive && setError(e.message))
