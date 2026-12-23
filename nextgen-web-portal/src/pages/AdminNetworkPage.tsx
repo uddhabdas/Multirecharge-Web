@@ -5,30 +5,37 @@ import {
   approveFundRequest,
   assignDistributorCommissionProfile,
   createTenantUser,
+  fetchAdminPoolSummary,
   fetchTpinStatus,
   listCommissionProfiles,
   listFundRequests,
   listRetailers,
+  listTenantProviders,
   listTenantUsers,
+  loadProviderPoolFund,
   rejectFundRequest,
   sendOtp,
   updateRetailerStatus,
   updateUserStatus,
 } from '../api/portal'
-import { ChainedSecurityVerify, inr, Modal, StatusBadge } from '../components'
+import { ChainedSecurityVerify, inr, Modal, StatCard, StatusBadge } from '../components'
 import type {
+  AdminPoolSummary,
   CommissionProfile,
   FundRequestItem,
+  ProviderPoolItem,
   RetailerItem,
   UserSummary,
 } from '../types/api'
 
 export function AdminNetworkPage() {
-  const [tab, setTab] = useState<'retailers' | 'distributors' | 'funds'>('retailers')
+  const [tab, setTab] = useState<'retailers' | 'distributors' | 'funds' | 'pools'>('retailers')
   const [retailers, setRetailers] = useState<RetailerItem[]>([])
   const [distributors, setDistributors] = useState<UserSummary[]>([])
   const [fundRequests, setFundRequests] = useState<FundRequestItem[]>([])
   const [profiles, setProfiles] = useState<CommissionProfile[]>([])
+  const [poolSummary, setPoolSummary] = useState<AdminPoolSummary | null>(null)
+  const [providers, setProviders] = useState<ProviderPoolItem[]>([])
 
   const [distributorFilter, setDistributorFilter] = useState<string>('ALL')
   const [search, setSearch] = useState('')
@@ -63,21 +70,31 @@ export function AdminNetworkPage() {
   } | null>(null)
   const [saving, setSaving] = useState(false)
 
+  const [poolLoadTarget, setPoolLoadTarget] = useState<ProviderPoolItem | null>(null)
+  const [poolAmount, setPoolAmount] = useState('50000')
+  const [poolBankRef, setPoolBankRef] = useState('')
+  const [poolTpin, setPoolTpin] = useState('')
+  const [poolOtp, setPoolOtp] = useState('')
+
   async function load() {
     setError(null)
     try {
-      const [retPage, distPage, frPage, profList, tpinSt] = await Promise.all([
+      const [retPage, distPage, frPage, profList, tpinSt, poolRes, provList] = await Promise.all([
         listRetailers(),
         listTenantUsers({ role: 'DISTRIBUTOR', size: 100 }),
         listFundRequests('PENDING'),
         listCommissionProfiles(),
         fetchTpinStatus().catch(() => ({ hasTpin: false })),
+        fetchAdminPoolSummary().catch(() => null),
+        listTenantProviders().catch(() => []),
       ])
       setRetailers(retPage.content)
       setDistributors(distPage.content)
       setFundRequests(frPage.content)
       setProfiles(profList)
       setHasTpin(tpinSt.hasTpin)
+      setPoolSummary(poolRes)
+      setProviders(provList)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load network data')
     }
@@ -229,6 +246,31 @@ export function AdminNetworkPage() {
     }
   }
 
+  async function handleLoadApiPoolFund(e: FormEvent) {
+    e.preventDefault()
+    if (!poolLoadTarget) return
+    setSaving(true)
+    setError(null)
+    try {
+      await loadProviderPoolFund(poolLoadTarget.id, {
+        amount: Number(poolAmount),
+        bankReference: poolBankRef.trim() || undefined,
+        tpin: hasTpin && poolTpin.trim() ? poolTpin.trim() : undefined,
+        otp: poolOtp.trim(),
+      })
+      setNotice(`Recorded ${inr(Number(poolAmount))} into ${poolLoadTarget.displayName} & Admin Pool.`)
+      setPoolLoadTarget(null)
+      setPoolBankRef('')
+      setPoolTpin('')
+      setPoolOtp('')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load API pool fund')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <div>
       <div className="page-header">
@@ -246,6 +288,32 @@ export function AdminNetworkPage() {
 
       {error ? <div className="error-box">{error}</div> : null}
       {notice ? <div className="ok-box">{notice}</div> : null}
+
+      {poolSummary ? (
+        <div className="grid-stats" style={{ marginBottom: '1rem' }}>
+          <StatCard
+            label="Admin Pool Available to Grant"
+            value={inr(poolSummary.poolWallet.availableBalance)}
+            sub="Max fund Admin can allocate to Distributors"
+            icon={<Wallet size={18} />}
+            tone="purple"
+          />
+          <StatCard
+            label="Total Loaded in APIs"
+            value={inr(poolSummary.totalLoaded)}
+            sub={`${providers.length} configured API(s)`}
+            icon={<CheckCircle2 size={18} />}
+            tone="green"
+          />
+          <StatCard
+            label="Total Used by Transactions"
+            value={inr(poolSummary.totalUsed)}
+            sub={`Provider API Avail: ${inr(poolSummary.totalProviderAvailable)}`}
+            icon={<Send size={18} />}
+            tone="gold"
+          />
+        </div>
+      ) : null}
 
       <div
         style={{
@@ -279,6 +347,13 @@ export function AdminNetworkPage() {
           >
             Fund Requests
             {fundRequests.length > 0 ? <span className="badge badge-magenta">{fundRequests.length}</span> : null}
+          </button>
+          <button
+            type="button"
+            className={`tab ${tab === 'pools' ? 'active' : ''}`}
+            onClick={() => setTab('pools')}
+          >
+            API Pools ({providers.length})
           </button>
         </div>
 
@@ -472,7 +547,7 @@ export function AdminNetworkPage() {
               </tbody>
             </table>
           </div>
-        ) : (
+        ) : tab === 'funds' ? (
           <div className="table-wrap">
             <table>
               <thead>
@@ -519,6 +594,72 @@ export function AdminNetworkPage() {
                             Reject
                           </button>
                         </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Provider / API</th>
+                  <th>Type</th>
+                  <th>Loaded</th>
+                  <th>Used in Txns</th>
+                  <th>Available Float</th>
+                  <th>Health</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {providers.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} style={{ color: 'var(--text-secondary)' }}>
+                      No API providers configured yet by Super Admin.
+                    </td>
+                  </tr>
+                ) : (
+                  providers.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <strong>{p.displayName}</strong>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          {p.providerCode} · P{p.priority}
+                        </div>
+                      </td>
+                      <td><span className="badge badge-info">{p.providerType}</span></td>
+                      <td>{inr(p.loadedBalance ?? 0)}</td>
+                      <td>{inr(p.usedBalance ?? 0)}</td>
+                      <td><strong>{inr(p.availableBalance ?? 0)}</strong></td>
+                      <td>
+                        <StatusBadge
+                          status={
+                            p.circuitState === 'OPEN'
+                              ? 'SUSPENDED'
+                              : p.enabled
+                                ? 'ACTIVE'
+                                : 'DISABLED'
+                          }
+                        />
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => {
+                            setPoolLoadTarget(p)
+                            setPoolAmount('50000')
+                            setPoolBankRef('')
+                            setPoolTpin('')
+                            setPoolOtp('')
+                          }}
+                        >
+                          <Wallet size={13} /> Record Fund Load
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -699,6 +840,59 @@ export function AdminNetworkPage() {
               Done
             </button>
           </div>
+        </Modal>
+      ) : null}
+
+      {poolLoadTarget ? (
+        <Modal
+          title={`Record API Pool Deposit: ${poolLoadTarget.displayName}`}
+          onClose={() => setPoolLoadTarget(null)}
+          maxWidth={460}
+        >
+          <form onSubmit={handleLoadApiPoolFund}>
+            <p style={{ marginTop: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              Adds deposited upstream float to <strong>{poolLoadTarget.displayName}</strong> and credits your{' '}
+              <strong>Tenant Admin Pool Wallet</strong> so you can allocate balances to Distributors.
+            </p>
+            <div className="form-field" style={{ marginBottom: '0.8rem' }}>
+              <label>Deposited Amount (₹)</label>
+              <input
+                className="input"
+                type="number"
+                required
+                min={1}
+                step="0.01"
+                value={poolAmount}
+                onChange={(e) => setPoolAmount(e.target.value)}
+              />
+            </div>
+            <div className="form-field" style={{ marginBottom: '0.9rem' }}>
+              <label>Bank / UTR Reference (optional)</label>
+              <input
+                className="input"
+                placeholder="NEFT / RTGS / IMPS UTR"
+                value={poolBankRef}
+                onChange={(e) => setPoolBankRef(e.target.value)}
+              />
+            </div>
+            <ChainedSecurityVerify
+              title="Pool Load Authorization"
+              hasTpin={hasTpin}
+              tpin={poolTpin}
+              onTpinChange={setPoolTpin}
+              otp={poolOtp}
+              onOtpChange={setPoolOtp}
+              onSendOtp={(pin) => sendOtp('CREDIT_GRANT', 'SMS', pin)}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setPoolLoadTarget(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? 'Recording…' : 'Record & Add to Pool'}
+              </button>
+            </div>
+          </form>
         </Modal>
       ) : null}
     </div>

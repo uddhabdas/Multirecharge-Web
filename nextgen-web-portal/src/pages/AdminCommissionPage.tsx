@@ -14,6 +14,7 @@ import type { CommissionProfile, CommissionRule } from '../types/api'
 interface SlabDraft {
   service: string
   operators: string
+  circles: string
   description: string
   minAmount: string
   maxAmount: string
@@ -25,6 +26,7 @@ interface SlabDraft {
 const EMPTY_SLAB: SlabDraft = {
   service: 'RECHARGE_MOBILE',
   operators: 'ALL',
+  circles: 'ALL',
   description: 'Mobile Recharge Slab',
   minAmount: '0',
   maxAmount: '10000',
@@ -91,6 +93,7 @@ export function AdminCommissionPage() {
     const mapped: SlabDraft[] = (p.rules || []).map((r) => ({
       service: r.services?.[0] || 'ALL',
       operators: (r.operators && r.operators.length > 0 ? r.operators.join(', ') : 'ALL'),
+      circles: (r.circles && r.circles.length > 0 ? r.circles.join(', ') : 'ALL'),
       description: r.description || '',
       minAmount: String(r.minAmount ?? 0),
       maxAmount: String(r.maxAmount ?? 50000),
@@ -115,6 +118,10 @@ export function AdminCommissionPage() {
         operators: s.operators
           .split(',')
           .map((o) => o.trim().toUpperCase())
+          .filter(Boolean),
+        circles: s.circles
+          .split(',')
+          .map((c) => c.trim().toUpperCase())
           .filter(Boolean),
         minAmount: Number(s.minAmount || 0),
         maxAmount: Number(s.maxAmount || 50000),
@@ -233,6 +240,7 @@ export function AdminCommissionPage() {
                     <tr>
                       <th>Service</th>
                       <th>Operators</th>
+                      <th>Circles</th>
                       <th>Amount Range</th>
                       <th>Retailer % / Fixed</th>
                       <th>Distributor Margin %</th>
@@ -243,6 +251,7 @@ export function AdminCommissionPage() {
                       <tr key={idx}>
                         <td><strong>{r.services?.length ? r.services.join(', ') : 'ALL SERVICES'}</strong></td>
                         <td>{r.operators?.length ? r.operators.join(', ') : 'ALL'}</td>
+                        <td>{r.circles?.length ? r.circles.join(', ') : 'ALL'}</td>
                         <td>₹{r.minAmount ?? 0} – ₹{r.maxAmount ?? 50000}</td>
                         <td style={{ color: 'var(--success)', fontWeight: 600 }}>
                           {r.retailerPercent ?? 0}%{r.retailerFixed ? ` + ₹${r.retailerFixed}` : ''}
@@ -333,6 +342,17 @@ export function AdminCommissionPage() {
                         setSlabs((prev) => prev.map((it, i) => (i === idx ? { ...it, operators: e.target.value } : it)))
                       }
                       placeholder="ALL or JIO,AIRTEL"
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Circles</label>
+                    <input
+                      className="input"
+                      value={s.circles}
+                      onChange={(e) =>
+                        setSlabs((prev) => prev.map((it, i) => (i === idx ? { ...it, circles: e.target.value } : it)))
+                      }
+                      placeholder="ALL or DELHI,MUMBAI"
                     />
                   </div>
                   <div className="form-field">

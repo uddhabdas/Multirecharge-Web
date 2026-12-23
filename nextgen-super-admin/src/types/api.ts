@@ -147,6 +147,14 @@ export interface ProviderConfigItem {
   hasCredentials: boolean
   config: Record<string, unknown>
   status: string
+  loadedBalance?: number
+  usedBalance?: number
+  availableBalance?: number
+  lowBalanceThreshold?: number
+  enforceFloatBalance?: boolean
+  circuitState?: string
+  consecutiveFailures?: number
+  cooldownSecondsRemaining?: number
 }
 
 export interface AdapterInfo {

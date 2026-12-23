@@ -167,6 +167,23 @@ export function toggleProvider(id: string, tenantId: string, enabled: boolean) {
   )
 }
 
+export function loadProviderFund(
+  id: string,
+  payload: { tenantId: string; amount: number; bankReference?: string; tpin?: string; otp?: string },
+) {
+  return apiRequest<ProviderConfigItem>(`/v1/providers/${encodeURIComponent(id)}/load-fund`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function resetProviderHealth(id: string, tenantId: string) {
+  return apiRequest<ProviderConfigItem>(
+    `/v1/providers/${encodeURIComponent(id)}/reset-health?tenantId=${encodeURIComponent(tenantId)}`,
+    { method: 'POST' },
+  )
+}
+
 export function listServiceConfigs(tenantId?: string) {
   const qs = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : ''
   return apiRequest<ServiceConfigItem[]>(`/v1/providers/services${qs}`)

@@ -7,6 +7,7 @@ import {
 import { resolveApiBaseUrl } from '../native/platform'
 import type {
   AdminDashboard,
+  AdminPoolSummary,
   ApiResponse,
   BillFetchResult,
   CommissionPreview,
@@ -23,6 +24,7 @@ import type {
   OperatorDetectResult,
   OtpSendResult,
   PageResponse,
+  ProviderPoolItem,
   RechargePlan,
   RetailerDashboard,
   RetailerItem,
@@ -547,4 +549,22 @@ export function updateServiceConfig(
       body: JSON.stringify(payload),
     },
   )
+}
+
+export function fetchAdminPoolSummary() {
+  return apiRequest<AdminPoolSummary>('/v1/wallets/pool-summary')
+}
+
+export function listTenantProviders() {
+  return apiRequest<ProviderPoolItem[]>('/v1/providers')
+}
+
+export function loadProviderPoolFund(
+  providerId: string,
+  payload: { amount: number; bankReference?: string; tpin?: string; otp?: string },
+) {
+  return apiRequest<ProviderPoolItem>(`/v1/providers/${encodeURIComponent(providerId)}/load-fund`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
 }

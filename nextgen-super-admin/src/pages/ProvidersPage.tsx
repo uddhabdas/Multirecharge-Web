@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { KeyRound, PlugZap, Plus, Search, ShieldCheck } from 'lucide-react'
+import { PlugZap, Plus, Search, ShieldCheck } from 'lucide-react'
 import {
   listAdapters,
   listProviders,
   listServiceConfigs,
   listTenants,
+  loadProviderFund,
+  resetProviderHealth,
+  sendSecurityOtp,
   toggleProvider,
   updateServiceConfig,
   upsertProvider,
 } from '../api/admin'
 import {
+  ChainedSecurityVerify,
+  inr,
   Modal,
   SkeletonList,
   StatusBadge,
@@ -46,6 +51,12 @@ export function ProvidersPage() {
   const [statusUrl, setStatusUrl] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [saving, setSaving] = useState(false)
+
+  const [fundTarget, setFundTarget] = useState<ProviderConfigItem | null>(null)
+  const [fundAmount, setFundAmount] = useState('50000')
+  const [fundRef, setFundRef] = useState('')
+  const [fundTpin, setFundTpin] = useState('')
+  const [fundOtp, setFundOtp] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -130,6 +141,41 @@ export function ProvidersPage() {
       await loadTenantConfig(selectedTenant)
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Toggle failed', 'error')
+    }
+  }
+
+  async function handleLoadProviderFund(e: FormEvent) {
+    e.preventDefault()
+    if (!fundTarget) return
+    setSaving(true)
+    try {
+      await loadProviderFund(fundTarget.id, {
+        tenantId: fundTarget.tenantId,
+        amount: Number(fundAmount),
+        bankReference: fundRef.trim() || undefined,
+        tpin: fundTpin.trim() || undefined,
+        otp: fundOtp.trim() || undefined,
+      })
+      showToast(`Loaded ${inr(Number(fundAmount))} into ${fundTarget.displayName} & Tenant Pool`, 'success')
+      setFundTarget(null)
+      setFundRef('')
+      setFundTpin('')
+      setFundOtp('')
+      await loadTenantConfig(selectedTenant)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Fund load failed', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleResetHealth(p: ProviderConfigItem) {
+    try {
+      await resetProviderHealth(p.id, p.tenantId)
+      showToast(`${p.displayName} circuit health reset to CLOSED`, 'success')
+      await loadTenantConfig(selectedTenant)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Reset failed', 'error')
     }
   }
 
@@ -252,7 +298,8 @@ export function ProvidersPage() {
                 <th>Adapter</th>
                 <th>Type</th>
                 <th>Priority</th>
-                <th>Credentials</th>
+                <th>API Float (Avail / Loaded)</th>
+                <th>Circuit Health</th>
                 <th>Status</th>
                 <th>Action</th>
               </tr>
@@ -274,32 +321,70 @@ export function ProvidersPage() {
                     <td style={{ color: 'var(--text-secondary)' }}>{idx + 1}</td>
                     <td>
                       <strong>{p.displayName}</strong>
-                      <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>{p.id}</div>
+                      <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
+                        {p.id} · {p.hasCredentials ? 'Creds OK' : 'No Creds'}
+                      </div>
                     </td>
                     <td><code>{p.providerCode}</code></td>
                     <td><span className="badge badge-info">{p.providerType}</span></td>
                     <td><strong>{p.priority}</strong></td>
                     <td>
-                      {p.hasCredentials ? (
-                        <span className="badge badge-ok">
-                          <KeyRound size={12} /> Configured
-                        </span>
-                      ) : (
-                        <span className="badge badge-warn">None</span>
-                      )}
+                      <strong>{inr(p.availableBalance ?? 0)}</strong>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                        Loaded: {inr(p.loadedBalance ?? 0)} · Used: {inr(p.usedBalance ?? 0)}
+                      </div>
+                    </td>
+                    <td>
+                      <span
+                        className={`badge ${
+                          p.circuitState === 'OPEN'
+                            ? 'badge-danger'
+                            : p.circuitState === 'HALF_OPEN'
+                              ? 'badge-warn'
+                              : 'badge-ok'
+                        }`}
+                      >
+                        {p.circuitState || 'CLOSED'}
+                        {p.cooldownSecondsRemaining ? ` (${p.cooldownSecondsRemaining}s)` : ''}
+                      </span>
+                      {p.circuitState && p.circuitState !== 'CLOSED' ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          style={{ marginLeft: 6 }}
+                          onClick={() => void handleResetHealth(p)}
+                        >
+                          Reset
+                        </button>
+                      ) : null}
                     </td>
                     <td><StatusBadge status={p.enabled ? 'ENABLED' : 'DISABLED'} /></td>
                     <td>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={p.enabled}
-                        className={`switch ${p.enabled ? 'on' : ''}`}
-                        onClick={() => void handleToggleProvider(p)}
-                        title={p.enabled ? 'Disable provider' : 'Enable provider'}
-                      >
-                        <span className="switch-thumb" />
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => {
+                            setFundTarget(p)
+                            setFundAmount('50000')
+                            setFundRef('')
+                            setFundTpin('')
+                            setFundOtp('')
+                          }}
+                        >
+                          + Float
+                        </button>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={p.enabled}
+                          className={`switch ${p.enabled ? 'on' : ''}`}
+                          onClick={() => void handleToggleProvider(p)}
+                          title={p.enabled ? 'Disable provider' : 'Enable provider'}
+                        >
+                          <span className="switch-thumb" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -549,6 +634,54 @@ export function ProvidersPage() {
               </button>
               <button type="submit" className="btn btn-primary" disabled={saving}>
                 {saving ? 'Saving…' : 'Save Provider'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {fundTarget ? (
+        <Modal
+          title={`Load API Pool Float: ${fundTarget.displayName}`}
+          onClose={() => setFundTarget(null)}
+          maxWidth={460}
+        >
+          <form onSubmit={handleLoadProviderFund}>
+            <div className="form-field" style={{ marginBottom: '0.8rem' }}>
+              <label>Deposited Amount (₹)</label>
+              <input
+                className="input"
+                type="number"
+                required
+                min={1}
+                step="0.01"
+                value={fundAmount}
+                onChange={(e) => setFundAmount(e.target.value)}
+              />
+            </div>
+            <div className="form-field" style={{ marginBottom: '0.9rem' }}>
+              <label>Bank / UTR Reference (optional)</label>
+              <input
+                className="input"
+                placeholder="NEFT / RTGS / IMPS UTR"
+                value={fundRef}
+                onChange={(e) => setFundRef(e.target.value)}
+              />
+            </div>
+            <ChainedSecurityVerify
+              title="Pool Fund Load Verification"
+              tpin={fundTpin}
+              onTpinChange={setFundTpin}
+              otp={fundOtp}
+              onOtpChange={setFundOtp}
+              onSendOtp={(pin) => sendSecurityOtp('CREDIT_GRANT', 'SMS', pin)}
+            />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setFundTarget(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? 'Loading…' : 'Load API & Tenant Pool'}
               </button>
             </div>
           </form>

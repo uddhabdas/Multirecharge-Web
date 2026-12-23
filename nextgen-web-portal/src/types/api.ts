@@ -193,6 +193,35 @@ export interface AdminDashboard {
   failedTransactionCount: number
   pendingFundRequestCount: number
   totalPlatformWalletBalance: number
+  adminPoolAvailableBalance?: number
+  totalProviderLoaded?: number
+  totalProviderUsed?: number
+}
+
+export interface ProviderPoolItem {
+  id: string
+  tenantId: string
+  providerCode: string
+  displayName: string
+  providerType: string
+  enabled: boolean
+  priority: number
+  loadedBalance?: number
+  usedBalance?: number
+  availableBalance?: number
+  lowBalanceThreshold?: number
+  enforceFloatBalance?: boolean
+  circuitState?: string
+  consecutiveFailures?: number
+  cooldownSecondsRemaining?: number
+}
+
+export interface AdminPoolSummary {
+  tenantId: string
+  poolWallet: WalletDto
+  totalLoaded: number
+  totalUsed: number
+  totalProviderAvailable: number
 }
 
 export interface UserSummary {
@@ -214,6 +243,7 @@ export interface CommissionRule {
   description?: string
   services?: string[]
   operators?: string[]
+  circles?: string[]
   minAmount?: number
   maxAmount?: number
   retailerPercent?: number

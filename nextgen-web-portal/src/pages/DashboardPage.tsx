@@ -103,6 +103,13 @@ export function DashboardPage() {
             tone="green"
           />
           <StatCard
+            label="Admin Pool Available"
+            value={adminData ? inr(adminData.adminPoolAvailableBalance ?? 0) : '—'}
+            sub={`Loaded ${inr(adminData?.totalProviderLoaded ?? 0)} · Used ${inr(adminData?.totalProviderUsed ?? 0)}`}
+            icon={<TrendingUp size={18} />}
+            tone="gold"
+          />
+          <StatCard
             label="Pending / Failed Today"
             value={`${adminData?.pendingTransactionCount ?? 0} / ${adminData?.failedTransactionCount ?? 0}`}
             icon={<Percent size={18} />}
