@@ -184,6 +184,24 @@ export function resetProviderHealth(id: string, tenantId: string) {
   )
 }
 
+export function refreshOperatorPlans(payload: {
+  tenantId: string
+  operatorId: string
+  transactionType: string
+  allCircles?: boolean
+}) {
+  return apiRequest<{
+    tenantId: string
+    operatorId: string
+    transactionType: string
+    circlesRefreshed: number
+    plansLoaded: number
+  }>('/v1/catalog/refresh-plans', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function listServiceConfigs(tenantId?: string) {
   const qs = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : ''
   return apiRequest<ServiceConfigItem[]>(`/v1/providers/services${qs}`)

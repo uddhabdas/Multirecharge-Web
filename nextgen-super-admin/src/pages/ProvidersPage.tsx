@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { PlugZap, Plus, Search, ShieldCheck } from 'lucide-react'
+import { PlugZap, Plus, RefreshCw, Search, ShieldCheck } from 'lucide-react'
 import {
   listAdapters,
   listProviders,
   listServiceConfigs,
   listTenants,
   loadProviderFund,
+  refreshOperatorPlans,
   resetProviderHealth,
   sendSecurityOtp,
   toggleProvider,
@@ -57,6 +58,11 @@ export function ProvidersPage() {
   const [fundRef, setFundRef] = useState('')
   const [fundTpin, setFundTpin] = useState('')
   const [fundOtp, setFundOtp] = useState('')
+
+  const [showRefreshModal, setShowRefreshModal] = useState(false)
+  const [refreshOp, setRefreshOp] = useState('JIO')
+  const [refreshType, setRefreshType] = useState('RECHARGE_MOBILE')
+  const [refreshAllCircles, setRefreshAllCircles] = useState(true)
 
   useEffect(() => {
     let alive = true
@@ -179,6 +185,29 @@ export function ProvidersPage() {
     }
   }
 
+  async function handleRefreshOperatorPlans(e: FormEvent) {
+    e.preventDefault()
+    if (!selectedTenant) return
+    setSaving(true)
+    try {
+      const res = await refreshOperatorPlans({
+        tenantId: selectedTenant,
+        operatorId: refreshOp.trim().toUpperCase(),
+        transactionType: refreshType,
+        allCircles: refreshAllCircles,
+      })
+      showToast(
+        `${res.operatorId} plans cleared & refreshed (${res.circlesRefreshed} circle(s), ${res.plansLoaded} plans)`,
+        'success',
+      )
+      setShowRefreshModal(false)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Plan refresh failed', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function handleTogglePlatformService(s: ServiceConfigItem) {
     try {
       await updateServiceConfig(s.serviceModule, {
@@ -226,10 +255,16 @@ export function ProvidersPage() {
           <h1>Providers &amp; Services</h1>
           <p>Manage recharge, DTH, BBPS, DMT &amp; AEPS upstream adapters and service modules.</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setShowModal(true)}>
-          <Plus size={16} />
-          Add Provider
-        </button>
+        <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-ghost" onClick={() => setShowRefreshModal(true)}>
+            <RefreshCw size={15} />
+            Sync Operator Plans
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => setShowModal(true)}>
+            <Plus size={16} />
+            Add Provider
+          </button>
+        </div>
       </div>
 
       {error ? <div className="error-box">{error}</div> : null}
@@ -682,6 +717,56 @@ export function ProvidersPage() {
               </button>
               <button type="submit" className="btn btn-primary" disabled={saving}>
                 {saving ? 'Loading…' : 'Load API & Tenant Pool'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {showRefreshModal ? (
+        <Modal
+          title={`Sync & Clear Plan Cache (${selectedTenant})`}
+          onClose={() => setShowRefreshModal(false)}
+          maxWidth={440}
+        >
+          <form onSubmit={handleRefreshOperatorPlans}>
+            <p style={{ marginTop: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              Evicts stored DB &amp; Redis plans for the selected operator and pulls fresh plans from the live aggregator.
+            </p>
+            <div className="form-grid" style={{ marginBottom: '0.85rem' }}>
+              <div className="form-field">
+                <label>Service Type</label>
+                <select className="select" value={refreshType} onChange={(e) => setRefreshType(e.target.value)}>
+                  <option value="RECHARGE_MOBILE">Mobile Recharge</option>
+                  <option value="RECHARGE_DTH">DTH Recharge</option>
+                </select>
+              </div>
+              <div className="form-field">
+                <label>Operator Code</label>
+                <input
+                  className="input"
+                  required
+                  value={refreshOp}
+                  onChange={(e) => setRefreshOp(e.target.value.toUpperCase())}
+                  placeholder="JIO / AIRTEL / VI / TATA_PLAY"
+                />
+              </div>
+            </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', marginBottom: '1rem' }}>
+              <input
+                type="checkbox"
+                checked={refreshAllCircles}
+                onChange={(e) => setRefreshAllCircles(e.target.checked)}
+              />
+              Refresh across all telecom circles
+            </label>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setShowRefreshModal(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                <RefreshCw size={14} />
+                {saving ? 'Syncing…' : 'Sync Plans Now'}
               </button>
             </div>
           </form>
