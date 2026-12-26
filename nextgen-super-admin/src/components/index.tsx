@@ -20,16 +20,16 @@ export function NextGenLogo({ size = 38 }: { size?: number }) {
       style={{ flexShrink: 0 }}
     >
       <defs>
-        <linearGradient id="ng-grad-1" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#EC4899" />
-          <stop offset="50%" stopColor="#6D28D9" />
-          <stop offset="100%" stopColor="#F59E0B" />
+        <linearGradient id="np-sa-gold" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FCE366" />
+          <stop offset="50%" stopColor="#F7C948" />
+          <stop offset="100%" stopColor="#EEA820" />
         </linearGradient>
       </defs>
-      <rect width="48" height="48" rx="12" fill="rgba(109,40,217,0.08)" />
+      <rect width="48" height="48" rx="13" fill="#141519" />
       <path
-        d="M12 36V12H18.5L29.5 27.5V12H36V36H29.5L18.5 20.5V36H12Z"
-        fill="url(#ng-grad-1)"
+        d="M13 35V13H19L29 27.2V13H35V35H29L19 20.8V35H13Z"
+        fill="url(#np-sa-gold)"
       />
     </svg>
   )
@@ -386,6 +386,93 @@ export function shortDate(iso?: string | null): string {
   return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
 }
 
+export function OtpInput({
+  value,
+  onChange,
+  length = 6,
+  autoFocus = false,
+  disabled = false,
+}: {
+  value: string
+  onChange: (v: string) => void
+  length?: number
+  autoFocus?: boolean
+  disabled?: boolean
+}) {
+  const refs = useRef<Array<HTMLInputElement | null>>([])
+  const digits = Array.from({ length }, (_, i) => value[i] ?? '')
+
+  useEffect(() => {
+    if (autoFocus) refs.current[0]?.focus()
+  }, [autoFocus])
+
+  function setAt(index: number, digit: string) {
+    const next = digits.slice()
+    next[index] = digit
+    onChange(next.join('').slice(0, length))
+  }
+
+  function fillFrom(index: number, raw: string) {
+    const clean = raw.replace(/\D/g, '')
+    if (!clean) return
+    const next = digits.slice()
+    let i = index
+    for (const ch of clean) {
+      if (i >= length) break
+      next[i] = ch
+      i += 1
+    }
+    onChange(next.join('').slice(0, length))
+    refs.current[Math.min(i, length - 1)]?.focus()
+  }
+
+  return (
+    <div className="otp-boxes" role="group" aria-label="One-time password">
+      {digits.map((d, i) => (
+        <input
+          key={i}
+          ref={(el) => {
+            refs.current[i] = el
+          }}
+          className={`otp-box ${d ? 'filled' : ''}`}
+          type="text"
+          inputMode="numeric"
+          autoComplete={i === 0 ? 'one-time-code' : 'off'}
+          maxLength={length}
+          disabled={disabled}
+          value={d}
+          aria-label={`Digit ${i + 1}`}
+          onChange={(e) => {
+            const raw = e.target.value.replace(/\D/g, '')
+            if (raw.length > 1) {
+              fillFrom(i, raw)
+              return
+            }
+            setAt(i, raw)
+            if (raw && i < length - 1) refs.current[i + 1]?.focus()
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Backspace' && !digits[i] && i > 0) {
+              e.preventDefault()
+              setAt(i - 1, '')
+              refs.current[i - 1]?.focus()
+            } else if (e.key === 'ArrowLeft' && i > 0) {
+              refs.current[i - 1]?.focus()
+            } else if (e.key === 'ArrowRight' && i < length - 1) {
+              refs.current[i + 1]?.focus()
+            }
+          }}
+          onPaste={(e) => {
+            e.preventDefault()
+            fillFrom(i, e.clipboardData.getData('text'))
+          }}
+          onFocus={(e) => e.target.select()}
+        />
+      ))}
+    </div>
+  )
+}
+
 export function ChainedSecurityVerify({
   title = 'Security Verification',
   hasTpin = false,
@@ -499,16 +586,7 @@ export function ChainedSecurityVerify({
       {otpSent ? (
         <div className="form-field">
           <label>Step 2: Verification OTP</label>
-          <input
-            className="input"
-            required
-            inputMode="numeric"
-            minLength={6}
-            maxLength={6}
-            value={otp}
-            onChange={(e) => onOtpChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            placeholder="Enter 6-digit OTP"
-          />
+          <OtpInput value={otp} onChange={onOtpChange} autoFocus />
         </div>
       ) : (
         <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>

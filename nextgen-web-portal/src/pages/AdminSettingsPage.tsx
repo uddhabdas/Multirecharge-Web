@@ -5,6 +5,16 @@ import { useAuth } from '../auth/AuthContext'
 import { useBranding } from '../auth/BrandingContext'
 import type { ServiceConfigItem } from '../types/api'
 
+const MODULE_LABELS: Record<string, string> = {
+  RECHARGE: 'Mobile & DTH Recharge',
+  BBPS: 'Bill Payments',
+  DMT: 'Money Transfer',
+}
+
+function moduleLabel(mod: string) {
+  return MODULE_LABELS[mod] ?? mod.charAt(0) + mod.slice(1).toLowerCase().replace(/_/g, ' ')
+}
+
 export function AdminSettingsPage() {
   const { user } = useAuth()
   const { branding, loadBranding } = useBranding()
@@ -73,7 +83,7 @@ export function AdminSettingsPage() {
   async function handleToggleService(s: ServiceConfigItem) {
     try {
       await updateServiceConfig(s.serviceModule, { tenantEnabled: !s.tenantEnabled })
-      setNotice(`${s.serviceModule} ${!s.tenantEnabled ? 'enabled' : 'disabled'} for this tenant.`)
+      setNotice(`${moduleLabel(s.serviceModule)} ${!s.tenantEnabled ? 'turned on' : 'paused'} for your network.`)
       await loadServices()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Service toggle failed')
@@ -137,7 +147,7 @@ export function AdminSettingsPage() {
 
         <section className="panel">
           <div className="panel-header">
-            <h2>Tenant Service Modules</h2>
+            <h2>Services for your network</h2>
             <div className="stat-icon gold"><ShieldCheck size={17} /></div>
           </div>
           <div className="table-wrap">
@@ -145,8 +155,8 @@ export function AdminSettingsPage() {
               <thead>
                 <tr>
                   <th>Module</th>
-                  <th>Platform</th>
-                  <th>Tenant Status</th>
+                  <th>Availability</th>
+                  <th>Your setting</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -156,9 +166,9 @@ export function AdminSettingsPage() {
                 ) : (
                   services.map((s) => (
                     <tr key={s.serviceModule}>
-                      <td><strong>{s.serviceModule}</strong></td>
-                      <td>{s.platformEnabled ? 'Allowed' : 'Blocked by Platform'}</td>
-                      <td>{s.tenantEnabled ? 'ENABLED' : 'PAUSED'}</td>
+                      <td><strong>{moduleLabel(s.serviceModule)}</strong></td>
+                      <td>{s.platformEnabled ? 'Available' : 'Not available right now'}</td>
+                      <td>{s.tenantEnabled ? 'On' : 'Paused'}</td>
                       <td>
                         <button
                           type="button"

@@ -189,7 +189,7 @@ export function AdminNetworkPage() {
     setError(null)
     try {
       await approveFundRequest(approveFrTarget.id, {
-        notes: 'Approved by Tenant Admin',
+        notes: 'Approved by Business Admin',
         tpin: hasTpin && creditTpin.trim() ? creditTpin.trim() : undefined,
         otp: creditOtp.trim(),
       })
@@ -275,7 +275,7 @@ export function AdminNetworkPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1>Tenant Network &amp; Funds</h1>
+          <h1>Network &amp; Funds</h1>
           <p>Onboard Distributors, review network Retailers, assign Commission Slabs, and approve Fund Requests.</p>
         </div>
         <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
@@ -778,7 +778,7 @@ export function AdminNetworkPage() {
               <strong>
                 {distSlabTarget.profileId
                   ? profileNameMap.get(distSlabTarget.profileId) || 'Custom Slab'
-                  : 'Tenant Default Commission'}
+                  : 'Default commission for your business'}
               </strong>{' '}
               to Distributor <strong>@{distSlabTarget.dist.username}</strong>.
             </p>
@@ -852,7 +852,7 @@ export function AdminNetworkPage() {
           <form onSubmit={handleLoadApiPoolFund}>
             <p style={{ marginTop: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
               Adds deposited upstream float to <strong>{poolLoadTarget.displayName}</strong> and credits your{' '}
-              <strong>Tenant Admin Pool Wallet</strong> so you can allocate balances to Distributors.
+              <strong>business allocation wallet</strong> so you can allocate balances to Distributors.
             </p>
             <div className="form-field" style={{ marginBottom: '0.8rem' }}>
               <label>Deposited Amount (₹)</label>

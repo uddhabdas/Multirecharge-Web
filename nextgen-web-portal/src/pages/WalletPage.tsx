@@ -45,7 +45,7 @@ export function WalletPage() {
       setLedger(Array.isArray(ledPage?.content) ? ledPage.content : [])
       setRequests(Array.isArray(frPage?.content) ? frPage.content : [])
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load wallet')
+      setError(e instanceof Error ? e.message : 'Could not load your wallet.')
     }
   }
 
@@ -65,13 +65,13 @@ export function WalletPage() {
         bankReference: bankReference.trim() || undefined,
         remarks: remarks.trim() || undefined,
       })
-      setNotice('Fund request submitted for approval.')
+      setNotice('Top-up request sent. Your balance updates as soon as it is approved.')
       setAmount('')
       setBankReference('')
       setRemarks('')
       await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Fund request failed')
+      setError(e instanceof Error ? e.message : 'Could not send the top-up request.')
     } finally {
       setSaving(false)
     }
@@ -82,7 +82,7 @@ export function WalletPage() {
       <div className="page-header">
         <div>
           <h1>Wallet &amp; Passbook</h1>
-          <p>Manage wallet, top-up and view ledger.</p>
+          <p>Add money, track every rupee in your passbook, and follow your top-up requests.</p>
         </div>
       </div>
 
@@ -94,7 +94,7 @@ export function WalletPage() {
         <div className="neo-hero-top">
           <span className="neo-hero-label">
             <Wallet size={15} />
-            Available Wallet Balance
+            Available balance
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <button
@@ -131,8 +131,8 @@ export function WalletPage() {
         </div>
 
         <div className="neo-hero-meta">
-          <span>Ledger Balance: {wallet ? inr(wallet.balance) : '—'}</span>
-          <span>On Hold: {wallet ? inr(wallet.holdAmount) : '—'}</span>
+          <span>Total: {hideBalance ? '••••' : wallet ? inr(wallet.balance) : '—'}</span>
+          <span>On hold: {hideBalance ? '••••' : wallet ? inr(wallet.holdAmount) : '—'}</span>
         </div>
       </div>
 
@@ -152,7 +152,7 @@ export function WalletPage() {
           style={{ justifyContent: 'center' }}
           onClick={() => setTab('topup')}
         >
-          Top-up Request
+          Add Money
         </button>
         <button
           type="button"
@@ -160,7 +160,7 @@ export function WalletPage() {
           style={{ justifyContent: 'center' }}
           onClick={() => setTab('ledger')}
         >
-          Wallet Ledger ({ledger.length})
+          Passbook
         </button>
         <button
           type="button"
@@ -168,19 +168,24 @@ export function WalletPage() {
           style={{ justifyContent: 'center' }}
           onClick={() => setTab('requests')}
         >
-          Fund Requests ({requests.length})
+          My Requests
         </button>
       </div>
 
       {tab === 'topup' ? (
         <div className="grid-2">
           <form className="panel" onSubmit={handleFundRequest}>
+            <div className="info-box" style={{ marginBottom: '0.9rem' }}>
+              <Wallet size={16} style={{ flexShrink: 0 }} />
+              <span>Pay your distributor or admin by UPI or bank transfer, then enter the amount and UTR here.</span>
+            </div>
             <div className="form-field" style={{ marginBottom: '0.85rem' }}>
-              <label>Request Amount (₹)</label>
+              <label>Amount to add</label>
               <input
-                className="input"
+                className="input input-xl"
                 required
                 type="number"
+                inputMode="decimal"
                 min={1}
                 step="0.01"
                 placeholder="10000"
@@ -204,7 +209,7 @@ export function WalletPage() {
 
             <div className="form-grid" style={{ marginBottom: '0.9rem' }}>
               <div className="form-field">
-                <label>Payment Mode</label>
+                <label>Paid via</label>
                 <select
                   className="select"
                   value={paymentMode}
@@ -214,22 +219,22 @@ export function WalletPage() {
                   <option value="IMPS">IMPS</option>
                   <option value="NEFT">NEFT</option>
                   <option value="RTGS">RTGS</option>
-                  <option value="CASH">CASH</option>
+                  <option value="CASH">Cash</option>
                 </select>
               </div>
               <div className="form-field">
-                <label>UTR / Reference Number</label>
+                <label>UTR / reference no.</label>
                 <input
                   className="input"
                   value={bankReference}
                   onChange={(e) => setBankReference(e.target.value)}
-                  placeholder="Bank UTR or UPI ref"
+                  placeholder="12-digit UTR from your bank or UPI app"
                 />
               </div>
             </div>
 
             <div className="form-field" style={{ marginBottom: '1.1rem' }}>
-              <label>Remarks (Optional)</label>
+              <label>Note (optional)</label>
               <input
                 className="input"
                 value={remarks}
@@ -238,14 +243,14 @@ export function WalletPage() {
               />
             </div>
 
-            <button type="submit" className="btn btn-primary" disabled={saving || tenantPaused} style={{ width: '100%', height: 44 }}>
-              {saving ? 'Submitting…' : tenantPaused ? 'Wallet Top-up Paused — Contact Admin' : 'Submit Fund Request'}
+            <button type="submit" className="btn btn-obsidian btn-lg btn-block" disabled={saving || tenantPaused}>
+              {saving ? 'Sending…' : tenantPaused ? 'Top-ups paused — contact your admin' : 'Send top-up request'}
             </button>
           </form>
 
           <section className="panel">
             <div className="panel-header">
-              <h2>Recent Fund Requests</h2>
+              <h2>Recent requests</h2>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTab('requests')}>
                 View all
               </button>
@@ -255,7 +260,7 @@ export function WalletPage() {
                 <thead>
                   <tr>
                     <th>Amount</th>
-                    <th>Mode / UTR</th>
+                    <th>Paid via / UTR</th>
                     <th>Status</th>
                     <th>Date</th>
                   </tr>
@@ -263,7 +268,7 @@ export function WalletPage() {
                 <tbody>
                   {requests.length === 0 ? (
                     <tr>
-                      <td colSpan={4} style={{ color: 'var(--text-secondary)' }}>No fund requests yet.</td>
+                      <td colSpan={4} style={{ color: 'var(--text-secondary)' }}>No top-up requests yet.</td>
                     </tr>
                   ) : (
                     requests.slice(0, 5).map((r) => (
@@ -291,28 +296,28 @@ export function WalletPage() {
         <div>
           <div className="grid-stats">
             <StatCard
-              label="Available Balance"
+              label="Available balance"
               value={wallet ? inr(wallet.availableBalance) : '—'}
               icon={<Wallet size={18} />}
-              tone="purple"
+              tone="ink"
             />
             <StatCard
-              label="Total Ledger Balance"
+              label="Total balance"
               value={wallet ? inr(wallet.balance) : '—'}
               icon={<ArrowDownLeft size={18} />}
               tone="green"
             />
             <StatCard
-              label="Hold Amount"
+              label="On hold (in-progress payments)"
               value={wallet ? inr(wallet.holdAmount) : '—'}
               icon={<Lock size={18} />}
               tone="gold"
             />
             <StatCard
-              label="Wallet Type"
-              value={wallet?.walletType || '—'}
+              label="Account type"
+              value={wallet?.walletType ? wallet.walletType.charAt(0) + wallet.walletType.slice(1).toLowerCase().replace(/_/g, ' ') : '—'}
               icon={<ArrowUpRight size={18} />}
-              tone="magenta"
+              tone="gold"
             />
           </div>
 
@@ -323,17 +328,17 @@ export function WalletPage() {
                   <tr>
                     <th>Type</th>
                     <th>Amount</th>
-                    <th>Balance After</th>
+                    <th>Balance after</th>
                     <th>Gross</th>
-                    <th>Commission</th>
-                    <th>Narration</th>
+                    <th>Earned</th>
+                    <th>Details</th>
                     <th>Time</th>
                   </tr>
                 </thead>
                 <tbody>
                   {ledger.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ color: 'var(--text-secondary)' }}>No ledger entries yet.</td>
+                      <td colSpan={7} style={{ color: 'var(--text-secondary)' }}>No passbook entries yet.</td>
                     </tr>
                   ) : (
                     ledger.map((e) => (
@@ -366,17 +371,17 @@ export function WalletPage() {
               <thead>
                 <tr>
                   <th>Amount</th>
-                  <th>Mode</th>
-                  <th>Bank Ref</th>
-                  <th>Remarks</th>
+                  <th>Paid via</th>
+                  <th>UTR / reference</th>
+                  <th>Note</th>
                   <th>Status</th>
-                  <th>Created</th>
+                  <th>Requested on</th>
                 </tr>
               </thead>
               <tbody>
                 {requests.length === 0 ? (
                   <tr>
-                    <td colSpan={6} style={{ color: 'var(--text-secondary)' }}>No fund requests yet.</td>
+                    <td colSpan={6} style={{ color: 'var(--text-secondary)' }}>No top-up requests yet.</td>
                   </tr>
                 ) : (
                   requests.map((r) => (

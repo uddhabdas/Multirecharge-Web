@@ -287,7 +287,7 @@ export function AdminCommissionPage() {
 
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: '1rem', fontSize: '0.88rem' }}>
               <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
-              Set as default commission profile for this tenant
+              Use as the default commission for my whole network
             </label>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>

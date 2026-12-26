@@ -1,10 +1,32 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
-import { ArrowRight, Building2, Eye, EyeOff, Lock, User } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Building2, Eye, EyeOff, Lock, ShieldCheck, User, Zap } from 'lucide-react'
 import { getActiveTenantId, ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useBranding } from '../auth/BrandingContext'
 import { NextGenLogo } from '../components'
+
+function friendlyLoginError(err: unknown): string {
+  const raw = err instanceof ApiError || err instanceof Error ? err.message : ''
+  const msg = raw.toLowerCase()
+  if (!raw) return 'We couldn’t sign you in. Please try again.'
+  if (msg.includes('locked') || msg.includes('attempt')) {
+    return 'Your account is temporarily locked for safety. Please contact your distributor or admin to unlock it.'
+  }
+  if (msg.includes('suspend') || msg.includes('inactive') || msg.includes('disabled')) {
+    return 'This account is not active right now. Please contact your distributor or admin.'
+  }
+  if (msg.includes('tenant') || msg.includes('partner')) {
+    return 'That partner code doesn’t look right. Please check it and try again.'
+  }
+  if (msg.includes('credential') || msg.includes('password') || msg.includes('unauthor')) {
+    return 'User ID or password is incorrect.'
+  }
+  if (msg.includes('network') || msg.includes('fetch')) {
+    return 'No internet connection. Check your network and try again.'
+  }
+  return raw
+}
 
 export function LoginPage() {
   const { isAuthenticated, login } = useAuth()
@@ -14,7 +36,7 @@ export function LoginPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [rememberMe, setRememberMe] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -25,144 +47,78 @@ export function LoginPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
+    if (!tenantId.trim()) {
+      setShowTenantInput(true)
+      setError('Enter your partner code to continue.')
+      return
+    }
     setLoading(true)
     try {
       await loadBranding(tenantId.trim())
       await login(username.trim(), password, tenantId.trim())
     } catch (err) {
-      if (err instanceof ApiError || err instanceof Error) {
-        setError(err.message)
-      } else {
-        setError('Login failed')
-      }
+      setError(friendlyLoginError(err))
     } finally {
       setLoading(false)
     }
   }
 
+  const isWarn = Boolean(error && /locked|active|contact/i.test(error))
+
   return (
-    <div
-      className="login-shell"
-      style={{
-        background:
-          'radial-gradient(620px 320px at 50% -40px, rgba(247, 201, 72, 0.34), transparent 70%), radial-gradient(480px 260px at 90% 100%, rgba(247, 201, 72, 0.14), transparent 70%), #F6F5F0',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 'max(2rem, env(safe-area-inset-top)) 1.25rem max(2.5rem, env(safe-area-inset-bottom))',
-      }}
-    >
-      {/* Top-right Obsidian Partner pill */}
+    <div className="login-shell">
       <button
         type="button"
+        className="partner-pill"
         onClick={() => setShowTenantInput((v) => !v)}
-        title="Switch Partner Code"
-        style={{
-          position: 'absolute',
-          top: 'max(1.15rem, env(safe-area-inset-top))',
-          right: '1.25rem',
-          zIndex: 3,
-          background: '#141519',
-          color: '#F7C948',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: 999,
-          padding: '0.42rem 1rem',
-          fontSize: '0.8rem',
-          fontWeight: 700,
-          boxShadow: '0 8px 20px rgba(20, 21, 25, 0.16)',
-        }}
+        title="Change partner code"
       >
         {branding.brandName}
       </button>
 
-      {/* Centered Brand Header */}
-      <div style={{ textAlign: 'center', position: 'relative', zIndex: 2, marginBottom: '1.35rem' }}>
-        <div
-          style={{
-            display: 'inline-flex',
-            justifyContent: 'center',
-            marginBottom: '0.6rem',
-            boxShadow: '0 14px 28px rgba(20, 21, 25, 0.18)',
-            borderRadius: 16,
-          }}
-        >
+      <div className="login-brand">
+        <div style={{ display: 'inline-flex', borderRadius: 18, boxShadow: '0 14px 28px rgba(20, 21, 25, 0.18)' }}>
           {branding.logoUrl ? (
             <img
               src={branding.logoUrl}
               alt={branding.brandName}
-              style={{ width: 58, height: 58, borderRadius: 16, objectFit: 'cover' }}
+              style={{ width: 60, height: 60, borderRadius: 18, objectFit: 'cover' }}
             />
           ) : (
-            <NextGenLogo size={58} />
+            <NextGenLogo size={60} />
           )}
         </div>
-        <h1
-          style={{
-            margin: 0,
-            fontFamily: 'var(--font-display)',
-            fontSize: '1.9rem',
-            fontWeight: 800,
-            letterSpacing: '-0.03em',
-            color: '#141519',
-          }}
-        >
-          {branding.brandName}
-        </h1>
-        <div style={{ fontSize: '0.92rem', fontWeight: 600, color: '#141519', opacity: 0.78, marginTop: '0.15rem' }}>
-          {branding.businessName}
-        </div>
-        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
-          Mobile Recharge · Bill Pay · Money Transfer
-        </div>
+        <h1>{branding.brandName}</h1>
+        <div style={{ fontSize: '0.9rem', fontWeight: 600, opacity: 0.78, marginTop: '0.15rem' }}>{branding.businessName}</div>
+        <div className="login-tagline">Mobile Recharge · Bill Pay · Money Transfer</div>
       </div>
 
-      {/* Neo-Fintech Login Card */}
-      <form
-        className="login-card"
-        onSubmit={onSubmit}
-        style={{
-          maxWidth: 400,
-          padding: '1.75rem 1.6rem',
-          borderRadius: 24,
-          border: '1px solid #EAE6DC',
-          background: '#FFFFFF',
-          boxShadow: '0 18px 44px rgba(20, 21, 25, 0.08)',
-        }}
-      >
+      <form className="login-card" onSubmit={onSubmit}>
         <div style={{ marginBottom: '1.15rem' }}>
-          <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.28rem', fontWeight: 800, color: '#141519' }}>
-            Sign In
-          </h2>
-          <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
-            Enter your mobile number or user ID to continue
+          <h2 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800 }}>Welcome back</h2>
+          <p className="muted-text" style={{ margin: '0.25rem 0 0', fontSize: '0.84rem' }}>
+            Sign in with your user ID or registered mobile number
           </p>
         </div>
 
         {error ? (
-          <div className={error.toLowerCase().includes('distributor') || error.toLowerCase().includes('locked') ? 'helper-inline-warn' : 'error-box'} style={{ marginBottom: '0.9rem' }}>
+          <div className={isWarn ? 'helper-inline-warn' : 'error-box'} style={{ marginBottom: '0.9rem' }} role="alert">
             {error}
           </div>
         ) : null}
 
         {showTenantInput ? (
           <div className="form-field" style={{ marginBottom: '0.9rem' }}>
-            <label htmlFor="tenantId">Partner Code</label>
-            <div style={{ position: 'relative' }}>
-              <Building2
-                size={16}
-                style={{
-                  position: 'absolute',
-                  left: '0.85rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--text-secondary)',
-                }}
-              />
+            <label htmlFor="tenantId">Partner code</label>
+            <div className="input-icon-wrap">
+              <Building2 size={16} />
               <input
                 id="tenantId"
                 className="input"
-                style={{ paddingLeft: '2.45rem', height: 44 }}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="Shared by your distributor"
                 value={tenantId}
                 onChange={(e) => setTenantId(e.target.value)}
                 onBlur={() => tenantId.trim() && void loadBranding(tenantId.trim())}
@@ -173,24 +129,17 @@ export function LoginPage() {
         ) : null}
 
         <div className="form-field" style={{ marginBottom: '0.95rem' }}>
-          <label htmlFor="username">User ID / Mobile Number</label>
-          <div style={{ position: 'relative' }}>
-            <User
-              size={16}
-              style={{
-                position: 'absolute',
-                left: '0.85rem',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--text-secondary)',
-              }}
-            />
+          <label htmlFor="username">User ID / Mobile number</label>
+          <div className="input-icon-wrap">
+            <User size={16} />
             <input
               id="username"
               className="input"
-              style={{ paddingLeft: '2.45rem', height: 44 }}
               autoComplete="username"
-              placeholder="Enter username or mobile"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="Enter user ID or mobile"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
@@ -198,113 +147,71 @@ export function LoginPage() {
           </div>
         </div>
 
-        <div className="form-field" style={{ marginBottom: '0.95rem' }}>
+        <div className="form-field" style={{ marginBottom: '0.6rem' }}>
           <label htmlFor="password">Password</label>
-          <div style={{ position: 'relative' }}>
-            <Lock
-              size={16}
-              style={{
-                position: 'absolute',
-                left: '0.85rem',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--text-secondary)',
-              }}
-            />
+          <div className="input-icon-wrap">
+            <Lock size={16} />
             <input
               id="password"
               className="input"
-              style={{ paddingLeft: '2.45rem', paddingRight: '2.5rem', height: 44 }}
+              style={{ paddingRight: '2.75rem' }}
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
-              placeholder="••••••••"
+              placeholder="Enter your password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
             <button
               type="button"
+              className="icon-btn-sm"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              style={{
-                position: 'absolute',
-                right: '0.7rem',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-secondary)',
-                padding: 0,
-              }}
+              style={{ position: 'absolute', right: '0.45rem', top: '50%', transform: 'translateY(-50%)' }}
             >
               {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
           </div>
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '0.82rem',
-            marginBottom: '1.15rem',
-          }}
-        >
-          <label
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              cursor: 'pointer',
-              color: 'var(--text-primary)',
-              fontWeight: 500,
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              style={{ width: 15, height: 15, accentColor: 'var(--primary)' }}
-            />
-            Remember me
-          </label>
-          <span style={{ color: 'var(--primary)', fontWeight: 600 }}>Forgot Password?</span>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1.1rem' }}>
+          <button type="button" className="btn-link" onClick={() => setShowHelp((v) => !v)}>
+            Forgot password?
+          </button>
         </div>
+        {showHelp ? (
+          <div className="info-box" style={{ marginBottom: '1rem' }}>
+            <ShieldCheck size={16} style={{ flexShrink: 0 }} />
+            <span>
+              For your safety, passwords are reset by your distributor or admin. They’ll share a temporary password and
+              you’ll set a new one when you sign in.
+            </span>
+          </div>
+        ) : null}
 
-        <button
-          className="btn btn-obsidian"
-          type="submit"
-          disabled={loading}
-          style={{ width: '100%', height: 48, fontSize: '0.96rem', borderRadius: 999 }}
-        >
+        <button className="btn btn-obsidian btn-lg btn-block" type="submit" disabled={loading} style={{ borderRadius: 999 }}>
           {loading ? 'Signing in…' : 'Continue'}
-          <ArrowRight size={18} />
+          {!loading ? <ArrowRight size={18} /> : null}
         </button>
+
+        {!showTenantInput && tenantId ? (
+          <div style={{ textAlign: 'center', marginTop: '0.9rem' }}>
+            <button type="button" className="btn-link" onClick={() => setShowTenantInput(true)}>
+              Not your business? Change partner code
+            </button>
+          </div>
+        ) : null}
       </form>
 
-      {/* Subtle Partner Switcher & Footer */}
-      <div
-        style={{
-          position: 'relative',
-          zIndex: 2,
-          marginTop: '1rem',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: '0.4rem',
-        }}
-      >
-        <button
-          className="btn btn-ghost btn-sm"
-          type="button"
-          onClick={() => setShowTenantInput((v) => !v)}
-          style={{ borderRadius: 999 }}
-        >
-          Partner: {tenantId}
-        </button>
-        <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-          100% Safe &amp; Secured Payments · Powered by NexTech
+      <div className="login-trust">
+        <span>
+          <ShieldCheck size={14} /> 100% Safe &amp; Secured
+        </span>
+        <span>
+          <Zap size={14} /> Instant recharges
+        </span>
+        <span>
+          <BadgeCheck size={14} /> by NexTech
         </span>
       </div>
     </div>

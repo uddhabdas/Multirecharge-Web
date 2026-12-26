@@ -18,22 +18,18 @@ interface BrandingContextValue {
 const DEFAULT_BRANDING: TenantBranding = {
   tenantId: getActiveTenantId(),
   brandName: 'NexPay',
-  businessName: 'NexTech Merchant Portal',
-  primaryColor: '#6D28D9',
-  secondaryColor: '#4F46E5',
+  businessName: 'by NexTech',
+  primaryColor: '#141519',
+  secondaryColor: '#F7C948',
 }
 
 const BrandingContext = createContext<BrandingContextValue | null>(null)
 
 function applyTheme(b: TenantBranding) {
-  document.title = `${b.brandName} · Merchant Portal`
+  document.title = `${b.brandName} · Recharge, Bills & Money Transfer`
+  // Core buttons/surfaces stay on the NexPay system; a partner's colour only tints its brand marks.
   if (b.primaryColor) {
-    document.documentElement.style.setProperty('--primary', b.primaryColor)
-    document.documentElement.style.setProperty('--accent', b.primaryColor)
-  }
-  if (b.secondaryColor) {
-    document.documentElement.style.setProperty('--primary-dark', b.secondaryColor)
-    document.documentElement.style.setProperty('--accent-strong', b.secondaryColor)
+    document.documentElement.style.setProperty('--tenant-accent', b.primaryColor)
   }
 }
 

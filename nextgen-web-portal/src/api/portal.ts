@@ -20,6 +20,8 @@ import type {
   KycStatus,
   LedgerEntryItem,
   LoginResponse,
+  NoticeItem,
+  NoticePayload,
   NotificationItem,
   OperatorDetectResult,
   OtpSendResult,
@@ -254,6 +256,36 @@ export function markNotificationRead(id: string) {
 
 export function markAllNotificationsRead() {
   return apiRequest<void>('/v1/notifications/read-all', { method: 'POST' })
+}
+
+export function fetchActiveNotices() {
+  return apiRequest<NoticeItem[]>('/v1/notices/active')
+}
+
+export function acknowledgeNotice(id: string) {
+  return apiRequest<void>(`/v1/notices/${id}/ack`, { method: 'POST' })
+}
+
+export function listManagedNotices(page = 0, size = 25) {
+  return apiRequest<PageResponse<NoticeItem>>(`/v1/notices/manage?page=${page}&size=${size}`)
+}
+
+export function createNotice(payload: NoticePayload) {
+  return apiRequest<NoticeItem>('/v1/notices', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateNotice(id: string, payload: NoticePayload) {
+  return apiRequest<NoticeItem>(`/v1/notices/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function deleteNotice(id: string) {
+  return apiRequest<void>(`/v1/notices/${id}`, { method: 'DELETE' })
 }
 
 export function registerFcmDeviceToken(fcmToken: string, deviceName?: string) {

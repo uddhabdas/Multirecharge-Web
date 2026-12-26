@@ -282,6 +282,42 @@ export interface NotificationItem {
   createdAt: string
 }
 
+export type NoticeAudience = 'ALL' | 'DISTRIBUTOR' | 'RETAILER' | 'ADMIN'
+export type NoticeSeverity = 'INFO' | 'SUCCESS' | 'WARNING' | 'CRITICAL'
+export type NoticeStatus = 'LIVE' | 'SCHEDULED' | 'EXPIRED' | 'PAUSED'
+
+export interface NoticeItem {
+  id: string
+  scope: 'TENANT' | 'PLATFORM'
+  tenantId?: string | null
+  audience: NoticeAudience
+  severity: NoticeSeverity
+  title: string
+  message: string
+  showPopup: boolean
+  active: boolean
+  startsAt: string
+  expiresAt: string
+  createdByName?: string | null
+  createdAt: string
+  updatedAt?: string
+  status: NoticeStatus
+  acknowledged?: boolean | null
+  acknowledgedCount?: number | null
+}
+
+export interface NoticePayload {
+  title: string
+  message: string
+  audience?: NoticeAudience
+  severity: NoticeSeverity
+  validDays: number
+  startsAt?: string
+  showPopup: boolean
+  active?: boolean
+  targetTenantId?: string
+}
+
 export interface OperatorDetectResult {
   operatorId: string
   operatorName: string

@@ -289,3 +289,40 @@ export interface KycDocumentItem {
   reviewedAt?: string
   createdAt: string
 }
+
+export type NoticeAudience = 'ALL' | 'DISTRIBUTOR' | 'RETAILER' | 'ADMIN'
+export type NoticeSeverity = 'INFO' | 'SUCCESS' | 'WARNING' | 'CRITICAL'
+export type NoticeStatus = 'LIVE' | 'SCHEDULED' | 'EXPIRED' | 'PAUSED'
+
+export interface NoticeItem {
+  id: string
+  scope: 'TENANT' | 'PLATFORM'
+  tenantId?: string | null
+  audience: NoticeAudience
+  severity: NoticeSeverity
+  title: string
+  message: string
+  showPopup: boolean
+  active: boolean
+  startsAt: string
+  expiresAt: string
+  createdByName?: string | null
+  createdAt: string
+  updatedAt?: string | null
+  status: NoticeStatus
+  acknowledged?: boolean
+  acknowledgedCount?: number
+}
+
+export interface NoticePayload {
+  title: string
+  message: string
+  audience?: NoticeAudience
+  severity: NoticeSeverity
+  validDays: number
+  startsAt?: string
+  showPopup: boolean
+  active?: boolean
+  /** Super admin only: limit a notice to one business's admins; omit for all businesses. */
+  targetTenantId?: string | null
+}

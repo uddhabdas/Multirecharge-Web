@@ -16,6 +16,8 @@ import type {
   FundRequestStatus,
   KycDocumentItem,
   KycStatus,
+  NoticeItem,
+  NoticePayload,
   PageResponse,
   ProviderConfigItem,
   ReportSummary,
@@ -441,4 +443,26 @@ export function updateTenantBranding(
     method: 'PUT',
     body: JSON.stringify(payload),
   })
+}
+
+export function listPlatformNotices(page = 0, size = 50) {
+  return apiRequest<PageResponse<NoticeItem>>(`/v1/notices/manage?page=${page}&size=${size}`)
+}
+
+export function createPlatformNotice(payload: NoticePayload) {
+  return apiRequest<NoticeItem>('/v1/notices', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updatePlatformNotice(id: string, payload: NoticePayload) {
+  return apiRequest<NoticeItem>(`/v1/notices/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function deletePlatformNotice(id: string) {
+  return apiRequest<void>(`/v1/notices/${id}`, { method: 'DELETE' })
 }

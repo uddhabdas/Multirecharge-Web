@@ -38,7 +38,7 @@ export function LoginPage() {
 
   return (
     <div className="login-shell">
-      {/* Top-left flowing purple & gold wave */}
+      {/* Top-left flowing obsidian & gold wave */}
       <svg
         aria-hidden="true"
         viewBox="0 0 500 260"
@@ -54,20 +54,20 @@ export function LoginPage() {
       >
         <defs>
           <linearGradient id="sa-tl-gold" x1="0" y1="0" x2="400" y2="180" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#FDE047" />
+            <stop offset="0%" stopColor="#F7C948" />
+            <stop offset="100%" stopColor="#FCE366" />
           </linearGradient>
-          <linearGradient id="sa-tl-purple" x1="0" y1="0" x2="260" y2="220" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#4C1D95" />
-            <stop offset="55%" stopColor="#6D28D9" />
-            <stop offset="100%" stopColor="#8B5CF6" />
+          <linearGradient id="sa-tl-obsidian" x1="0" y1="0" x2="260" y2="220" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#0B0C0F" />
+            <stop offset="55%" stopColor="#141519" />
+            <stop offset="100%" stopColor="#2A2B31" />
           </linearGradient>
         </defs>
         <path d="M0 0 H390 C280 50 180 140 0 185 Z" fill="url(#sa-tl-gold)" />
-        <path d="M0 0 H280 C210 65 130 165 0 215 Z" fill="url(#sa-tl-purple)" />
+        <path d="M0 0 H280 C210 65 130 165 0 215 Z" fill="url(#sa-tl-obsidian)" />
       </svg>
 
-      {/* Bottom flowing purple & gold waves */}
+      {/* Bottom flowing obsidian & gold waves */}
       <svg
         aria-hidden="true"
         viewBox="0 0 1440 260"
@@ -84,18 +84,18 @@ export function LoginPage() {
       >
         <defs>
           <linearGradient id="sa-bot-gold" x1="600" y1="0" x2="1440" y2="220" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FDE047" />
-            <stop offset="55%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#FB923C" />
+            <stop offset="0%" stopColor="#FCE366" />
+            <stop offset="55%" stopColor="#F7C948" />
+            <stop offset="100%" stopColor="#EEA820" />
           </linearGradient>
-          <linearGradient id="sa-bot-purple" x1="0" y1="80" x2="1440" y2="260" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#5B21B6" />
-            <stop offset="50%" stopColor="#7C3AED" />
-            <stop offset="100%" stopColor="#4F46E5" />
+          <linearGradient id="sa-bot-obsidian" x1="0" y1="80" x2="1440" y2="260" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#0B0C0F" />
+            <stop offset="50%" stopColor="#141519" />
+            <stop offset="100%" stopColor="#2A2B31" />
           </linearGradient>
         </defs>
         <path d="M0 160 C260 60 440 210 740 165 C1020 125 1180 10 1440 35 V260 H0 Z" fill="url(#sa-bot-gold)" />
-        <path d="M0 115 C300 230 620 200 940 140 C1180 95 1330 135 1440 165 V260 H0 Z" fill="url(#sa-bot-purple)" />
+        <path d="M0 115 C300 230 620 200 940 140 C1180 95 1330 135 1440 165 V260 H0 Z" fill="url(#sa-bot-obsidian)" />
       </svg>
 
       <div style={{ textAlign: 'center', position: 'relative', zIndex: 2, marginBottom: '1.25rem' }}>
@@ -112,7 +112,7 @@ export function LoginPage() {
             color: 'var(--text-primary)',
           }}
         >
-          NextGen Pay
+          NexPay
         </h1>
         <div style={{ fontSize: '0.94rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
           Super Admin Console

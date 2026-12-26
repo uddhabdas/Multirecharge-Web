@@ -8,6 +8,7 @@ import {
   CreditCard,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   Percent,
   PlugZap,
@@ -27,6 +28,7 @@ const links = [
   { to: '/fund-requests', label: 'Fund Requests', icon: CreditCard, badgeKey: 'pendingFunds' as const },
   { to: '/providers', label: 'Providers', icon: PlugZap },
   { to: '/commission', label: 'Commission', icon: Percent },
+  { to: '/notices', label: 'Notices to Admins', icon: Megaphone },
   { to: '/support-kyc', label: 'Support & KYC', icon: ShieldCheck },
   { to: '/reports', label: 'Reports & Audit', icon: BarChart3 },
 ]
@@ -38,6 +40,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/fund-requests': 'Fund Requests',
   '/providers': 'Providers & Services',
   '/commission': 'Commission Profiles',
+  '/notices': 'Notices to Admins',
   '/support-kyc': 'Support & KYC',
   '/reports': 'Reports & Audit',
 }
@@ -99,8 +102,8 @@ export function AdminLayout() {
         <div className="brand">
           <NextGenLogo size={36} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="brand-mark">NextGen Pay</div>
-            <div className="brand-sub">Super Admin Console</div>
+            <div className="brand-mark">NexPay</div>
+            <div className="brand-sub">Super Admin · by NexTech</div>
           </div>
           <button
             type="button"
@@ -170,7 +173,7 @@ export function AdminLayout() {
               <div className="topbar-title">
                 {greeting}, {firstName}
               </div>
-              <div className="topbar-sub">Platform Control Center · Multi-Tenant Operations</div>
+              <div className="topbar-sub">NexPay platform control center</div>
             </div>
           </div>
 
@@ -229,7 +232,7 @@ export function AdminLayout() {
                 </button>
                 <NextGenLogo size={30} />
                 <div style={{ minWidth: 0 }}>
-                  <div className="brand-mark" style={{ fontSize: '0.95rem' }}>NextGen Pay</div>
+                  <div className="brand-mark" style={{ fontSize: '0.95rem' }}>NexPay</div>
                   <div className="brand-sub" style={{ fontSize: '0.68rem', marginTop: 0 }}>Super Admin</div>
                 </div>
               </div>
