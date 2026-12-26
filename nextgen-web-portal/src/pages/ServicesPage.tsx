@@ -814,7 +814,7 @@ export function ServicesPage() {
             <button type="button" className="btn btn-ghost" onClick={() => void handlePreview()}>
               Preview Commission
             </button>
-            <button type="submit" className="btn btn-gold" disabled={loading || !currentServiceAvailable} style={{ flex: 1 }}>
+            <button type="submit" className="btn btn-obsidian" disabled={loading || !currentServiceAvailable} style={{ flex: 1, borderRadius: 999, height: 44 }}>
               {loading ? 'Processing…' : !currentServiceAvailable ? 'Service Unavailable' : 'Proceed to Recharge'}
               <ArrowRight size={16} />
             </button>

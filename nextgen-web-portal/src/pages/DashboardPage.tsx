@@ -28,7 +28,7 @@ import {
   listTransactions,
 } from '../api/portal'
 import { useAuth } from '../auth/AuthContext'
-import { inr, StatCard, StatusBadge } from '../components'
+import { inr, splitInr, StatCard, StatusBadge } from '../components'
 import type {
   AdminDashboard,
   DistributorDashboard,
@@ -74,6 +74,7 @@ export function DashboardPage() {
   const wallet = isDistributor ? distData?.wallet : retData?.wallet
   const today = isDistributor ? distData?.today : retData?.today
   const month = isDistributor ? distData?.thisMonth : retData?.thisMonth
+  const balSplit = splitInr(wallet?.availableBalance)
 
   return (
     <div>
@@ -119,123 +120,176 @@ export function DashboardPage() {
       ) : null}
 
       {!isAdmin ? (
-      <div className="grid-dashboard-top">
-        <div className="wallet-hero">
-          <div style={{ position: 'relative', zIndex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', opacity: 0.9, fontSize: '0.86rem' }}>
-              <Wallet size={18} />
-              <span>Available Wallet Balance</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div className="wallet-hero-amount">
-                {hideBalance ? '₹ ••••••' : wallet ? inr(wallet.availableBalance) : '—'}
-              </div>
-              <button
-                type="button"
-                onClick={() => setHideBalance((v) => !v)}
-                aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
-                style={{
-                  background: 'rgba(255,255,255,0.16)',
-                  border: 'none',
-                  color: '#fff',
-                  borderRadius: 999,
-                  width: 30,
-                  height: 30,
-                  display: 'grid',
-                  placeItems: 'center',
-                }}
-              >
-                {hideBalance ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
-            </div>
-            <div style={{ fontSize: '0.8rem', opacity: 0.88 }}>
-              Ledger: {wallet ? inr(wallet.balance) : '—'} · Hold: {wallet ? inr(wallet.holdAmount) : '—'}
-            </div>
-          </div>
-
-          <div className="wallet-hero-actions">
-            <Link to="/wallet" className="btn btn-gold">
-              <Plus size={16} />
-              Add Money
-            </Link>
-            <Link to="/wallet" className="btn btn-hero-outline btn-sm">
-              Fund Request
-            </Link>
-          </div>
-        </div>
-
-        <div className="panel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              Today&apos;s Business
-            </span>
-            <div className="stat-icon gold">
-              <BarChart3 size={18} />
-            </div>
-          </div>
+        <div className="grid-dashboard-top">
           <div>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.6rem', fontWeight: 700, marginTop: '0.35rem' }}>
-              {today ? inr(today.totalRechargeAmount) : '—'}
-            </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--success)', fontWeight: 600, marginTop: '0.2rem' }}>
-              {today?.transactionCount ?? 0} transactions today
-            </div>
-          </div>
-        </div>
-      </div>
-      ) : null}
-
-      <div className="mobile-only" style={{ marginBottom: '1rem' }}>
-        {isRetailer ? (
-          <div className="mobile-services-4">
-            <Link to="/services?tab=MOBILE" className="mobile-service-tile">
-              <div className="stat-icon purple"><Smartphone size={17} /></div>
-              <span>Mobile</span>
-            </Link>
-            <Link to="/services?tab=DTH" className="mobile-service-tile">
-              <div className="stat-icon gold"><Tv size={17} /></div>
-              <span>DTH</span>
-            </Link>
-            <Link to="/services?tab=BBPS" className="mobile-service-tile">
-              <div className="stat-icon green"><Zap size={17} /></div>
-              <span>BBPS</span>
-            </Link>
-            <Link to="/services?tab=DMT" className="mobile-service-tile">
-              <div className="stat-icon magenta"><Send size={17} /></div>
-              <span>DMT</span>
-            </Link>
-          </div>
-        ) : null}
-
-        <div className="panel" style={{ padding: '0.9rem 1rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-            <strong style={{ fontSize: '0.9rem', fontFamily: 'var(--font-display)' }}>Today&apos;s Summary</strong>
-            <Link to="/transactions" style={{ fontSize: '0.78rem', color: 'var(--primary)', fontWeight: 600 }}>
-              View All →
-            </Link>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
-            <div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Txn</div>
-              <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1rem' }}>{today?.transactionCount ?? 0}</strong>
-            </div>
-            <div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                {isDistributor ? 'Margin' : 'Commission'}
+            {/* Neo-Fintech Radiant Gold Hero Balance Card */}
+            <div className="neo-hero-card">
+              <div className="neo-hero-top">
+                <span className="neo-hero-label">
+                  <Wallet size={15} />
+                  Available Wallet Balance
+                </span>
+                <button
+                  type="button"
+                  className="neo-eye-btn"
+                  onClick={() => setHideBalance((v) => !v)}
+                  aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
+                >
+                  {hideBalance ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
               </div>
-              <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1rem' }}>
-                {today ? inr(today.totalCommissionEarned) : '—'}
-              </strong>
+
+              <div className="neo-balance-split">
+                {hideBalance ? (
+                  '₹ ••,•••.••'
+                ) : wallet ? (
+                  <>
+                    {balSplit.whole}
+                    <span className="cents">{balSplit.decimals}</span>
+                  </>
+                ) : (
+                  '—'
+                )}
+              </div>
+
+              <div className="neo-growth-pill">
+                <TrendingUp size={13} />
+                <span>
+                  +{today ? inr(today.totalCommissionEarned) : '₹0.00'}{' '}
+                  {isDistributor ? 'margin today' : 'commission today'}
+                </span>
+              </div>
+
+              <div className="neo-hero-meta">
+                <span>Ledger: {wallet ? inr(wallet.balance) : '—'}</span>
+                <span>Hold: {wallet ? inr(wallet.holdAmount) : '—'}</span>
+                <Link
+                  to="/wallet"
+                  style={{
+                    background: 'var(--obsidian)',
+                    color: '#fff',
+                    padding: '0.28rem 0.72rem',
+                    borderRadius: 999,
+                    fontSize: '0.74rem',
+                  }}
+                >
+                  Passbook →
+                </Link>
+              </div>
             </div>
-            <div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Volume</div>
-              <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1rem' }}>
-                {today ? inr(today.totalRechargeAmount) : '—'}
-              </strong>
+
+            {/* 4 Signature Fintech Circular Quick-Action Pills */}
+            <div className="neo-action-row">
+              <Link to="/wallet" className="neo-action-item">
+                <div className="neo-action-circle primary-dark">
+                  <Plus size={20} />
+                </div>
+                <span>Add Money</span>
+              </Link>
+              <Link
+                to={isRetailer ? '/services?tab=MOBILE' : '/distributor'}
+                className="neo-action-item"
+              >
+                <div className="neo-action-circle">
+                  <Smartphone size={19} />
+                </div>
+                <span>{isRetailer ? 'Recharge' : 'Network'}</span>
+              </Link>
+              <Link
+                to={isRetailer ? '/services?tab=BBPS' : '/transactions'}
+                className="neo-action-item"
+              >
+                <div className="neo-action-circle">
+                  <Zap size={19} />
+                </div>
+                <span>{isRetailer ? 'Pay Bill' : 'Reports'}</span>
+              </Link>
+              <Link
+                to={isRetailer ? '/services?tab=DMT' : '/wallet'}
+                className="neo-action-item"
+              >
+                <div className="neo-action-circle">
+                  <Send size={18} />
+                </div>
+                <span>{isRetailer ? 'Transfer' : 'Funds'}</span>
+              </Link>
             </div>
           </div>
+
+          {/* Dual Obsidian + Cream Summary Cards */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <div className="neo-split-cards" style={{ marginBottom: 0 }}>
+              <div className="neo-card-obsidian">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '0.78rem', opacity: 0.75, fontWeight: 600 }}>Today&apos;s Volume</span>
+                  <BarChart3 size={16} color="#F7C948" />
+                </div>
+                <div>
+                  <div
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: '1.35rem',
+                      fontWeight: 800,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {today ? inr(today.totalRechargeAmount) : '—'}
+                  </div>
+                  <div className="neo-mini-tag dark" style={{ marginTop: 6 }}>
+                    ⚡ {today?.transactionCount ?? 0} txns today
+                  </div>
+                </div>
+              </div>
+
+              <div className="neo-card-cream">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                    {isDistributor ? 'Today Margin' : 'Commission'}
+                  </span>
+                  <Percent size={16} color="#15803D" />
+                </div>
+                <div>
+                  <div
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: '1.35rem',
+                      fontWeight: 800,
+                      color: '#15803D',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    +{today ? inr(today.totalCommissionEarned) : '—'}
+                  </div>
+                  <div className="neo-mini-tag green" style={{ marginTop: 6 }}>
+                    Month: {month ? inr(month.totalCommissionEarned) : '—'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {isRetailer ? (
+              <div className="neo-services-strip" style={{ marginBottom: 0 }}>
+                <Link to="/services?tab=MOBILE" className="neo-service-pill">
+                  <div className="stat-icon purple"><Smartphone size={17} /></div>
+                  <span>Mobile</span>
+                </Link>
+                <Link to="/services?tab=DTH" className="neo-service-pill">
+                  <div className="stat-icon gold"><Tv size={17} /></div>
+                  <span>DTH</span>
+                </Link>
+                <Link to="/services?tab=BBPS" className="neo-service-pill">
+                  <div className="stat-icon green"><Zap size={17} /></div>
+                  <span>BBPS</span>
+                </Link>
+                <Link to="/services?tab=DMT" className="neo-service-pill">
+                  <div className="stat-icon magenta"><Send size={17} /></div>
+                  <span>DMT</span>
+                </Link>
+              </div>
+            ) : null}
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {!isAdmin ? (
       <div className={isDistributor ? 'grid-stats-5 desktop-only' : 'grid-stats desktop-only'}>
@@ -379,32 +433,45 @@ export function DashboardPage() {
             {recent.length === 0 ? (
               <div style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>No transactions yet.</div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                {recent.map((tx) => (
-                  <div
-                    key={tx.id}
-                    style={{
-                      border: '1px solid var(--border)',
-                      borderRadius: 12,
-                      padding: '0.75rem',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                    }}
-                  >
-                    <div>
-                      <strong style={{ fontSize: '0.88rem' }}>{tx.transactionType}</strong>
-                      <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                        {tx.accountNumber || tx.customerMobile || tx.transactionIdDisplay}
+              <div className="neo-tx-list">
+                {recent.map((tx) => {
+                  const isMob = tx.transactionType.includes('MOBILE')
+                  const isDth = tx.transactionType.includes('DTH')
+                  const isBbps = tx.transactionType.includes('BBPS')
+                  const toneBg = isMob ? '#EDE9FE' : isDth ? '#FEF3C7' : isBbps ? '#DCFCE7' : '#FCE7F3'
+                  const toneCol = isMob ? '#5B21B6' : isDth ? '#B45309' : isBbps ? '#15803D' : '#BE185D'
+                  const labelShort = isMob ? 'MOB' : isDth ? 'DTH' : isBbps ? 'BILL' : 'DMT'
+                  const comm = tx.realizedCommissionAmount ?? tx.quotedCommissionAmount ?? 0
+                  return (
+                    <Link to="/transactions" key={tx.id} className="neo-tx-item">
+                      <div className="neo-tx-left">
+                        <div className="neo-tx-avatar" style={{ background: toneBg, color: toneCol }}>
+                          {labelShort}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="neo-tx-title">
+                            {tx.operatorId ? `${tx.operatorId} · ` : ''}
+                            {tx.accountNumber || tx.customerMobile || tx.transactionIdDisplay}
+                          </div>
+                          <div className="neo-tx-sub">
+                            <StatusBadge status={tx.status} />
+                            <span>
+                              {new Date(tx.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <strong style={{ display: 'block', fontSize: '0.9rem' }}>{inr(tx.requestAmount)}</strong>
-                      <StatusBadge status={tx.status} />
-                    </div>
-                  </div>
-                ))}
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div className="neo-tx-amount">-{inr(tx.requestAmount)}</div>
+                        {Number(comm) > 0 ? (
+                          <div style={{ fontSize: '0.73rem', fontWeight: 700, color: '#15803D' }}>
+                            +{inr(comm)} comm
+                          </div>
+                        ) : null}
+                      </div>
+                    </Link>
+                  )
+                })}
               </div>
             )}
           </div>

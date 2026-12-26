@@ -97,6 +97,17 @@ export function inr(n?: number | null): string {
   })}`
 }
 
+export function splitInr(n?: number | null): { whole: string; decimals: string } {
+  const num = Number(n ?? 0)
+  const fixed = num.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+  const dotIdx = fixed.lastIndexOf('.')
+  if (dotIdx === -1) return { whole: `₹${fixed}`, decimals: '.00' }
+  return { whole: `₹${fixed.slice(0, dotIdx)}`, decimals: fixed.slice(dotIdx) }
+}
+
 export function ChainedSecurityVerify({
   title = 'Security Authorization',
   hasTpin,

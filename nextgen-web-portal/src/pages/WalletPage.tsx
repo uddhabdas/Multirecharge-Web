@@ -7,7 +7,7 @@ import {
   submitFundRequest,
 } from '../api/portal'
 import { useBranding } from '../auth/BrandingContext'
-import { inr, StatCard, StatusBadge } from '../components'
+import { inr, splitInr, StatCard, StatusBadge } from '../components'
 import type {
   FundRequestItem,
   LedgerEntryItem,
@@ -89,46 +89,50 @@ export function WalletPage() {
       {error ? <div className="error-box">{error}</div> : null}
       {notice ? <div className="ok-box">{notice}</div> : null}
 
-      {/* Purple Wallet Hero Card */}
-      <div className="wallet-hero" style={{ marginBottom: '1rem' }}>
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <div style={{ fontSize: '0.84rem', opacity: 0.9 }}>Wallet Balance</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div className="wallet-hero-amount">
-              {hideBalance ? '₹ ••••••' : wallet ? inr(wallet.availableBalance) : '—'}
-            </div>
+      {/* Neo-Fintech Radiant Gold Wallet Hero Card */}
+      <div className="neo-hero-card" style={{ marginBottom: '1.1rem' }}>
+        <div className="neo-hero-top">
+          <span className="neo-hero-label">
+            <Wallet size={15} />
+            Available Wallet Balance
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <button
               type="button"
+              className="neo-eye-btn"
               onClick={() => setHideBalance((v) => !v)}
               aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
-              style={{
-                background: 'rgba(255,255,255,0.16)',
-                border: 'none',
-                color: '#fff',
-                borderRadius: 999,
-                width: 28,
-                height: 28,
-                display: 'grid',
-                placeItems: 'center',
-              }}
             >
               {hideBalance ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
-          </div>
-          <div style={{ fontSize: '0.8rem', opacity: 0.88 }}>
-            Available for transactions · Ledger: {wallet ? inr(wallet.balance) : '—'} · Hold:{' '}
-            {wallet ? inr(wallet.holdAmount) : '—'}
+            <button
+              type="button"
+              className="btn btn-obsidian btn-sm"
+              style={{ borderRadius: 999 }}
+              onClick={() => setTab('topup')}
+            >
+              <Plus size={14} />
+              Add Money
+            </button>
           </div>
         </div>
-        <div className="wallet-hero-actions">
-          <button
-            type="button"
-            className="btn btn-gold"
-            onClick={() => setTab('topup')}
-          >
-            <Plus size={16} />
-            Add Money
-          </button>
+
+        <div className="neo-balance-split">
+          {hideBalance ? (
+            '₹ ••,•••.••'
+          ) : wallet ? (
+            <>
+              {splitInr(wallet.availableBalance).whole}
+              <span className="cents">{splitInr(wallet.availableBalance).decimals}</span>
+            </>
+          ) : (
+            '—'
+          )}
+        </div>
+
+        <div className="neo-hero-meta">
+          <span>Ledger Balance: {wallet ? inr(wallet.balance) : '—'}</span>
+          <span>On Hold: {wallet ? inr(wallet.holdAmount) : '—'}</span>
         </div>
       </div>
 

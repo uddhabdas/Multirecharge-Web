@@ -254,42 +254,65 @@ export function TransactionsPage() {
           ) : items.length === 0 ? (
             <div style={{ color: 'var(--text-secondary)' }}>No transactions found.</div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-              {items.map((tx) => (
-                <div
-                  key={tx.id}
-                  style={{
-                    border: '1px solid var(--border)',
-                    borderRadius: 12,
-                    padding: '0.8rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.45rem',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong>{tx.transactionType}</strong>
-                    <StatusBadge status={tx.status} />
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>{tx.accountNumber || tx.operatorId || '—'}</span>
-                    <strong>{inr(tx.requestAmount)}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                    <span>{new Date(tx.createdAt).toLocaleString()}</span>
-                    <div style={{ display: 'flex', gap: '0.4rem' }}>
+            <div className="neo-tx-list">
+              {items.map((tx) => {
+                const isMob = tx.transactionType.includes('MOBILE')
+                const isDth = tx.transactionType.includes('DTH')
+                const isBbps = tx.transactionType.includes('BBPS')
+                const toneBg = isMob ? '#EDE9FE' : isDth ? '#FEF3C7' : isBbps ? '#DCFCE7' : '#FCE7F3'
+                const toneCol = isMob ? '#5B21B6' : isDth ? '#B45309' : isBbps ? '#15803D' : '#BE185D'
+                const labelShort = isMob ? 'MOB' : isDth ? 'DTH' : isBbps ? 'BILL' : 'DMT'
+                const comm = tx.realizedCommissionAmount ?? tx.quotedCommissionAmount ?? 0
+                return (
+                  <div key={tx.id} className="neo-tx-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.6rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.65rem' }}>
+                      <div className="neo-tx-left">
+                        <div className="neo-tx-avatar" style={{ background: toneBg, color: toneCol }}>
+                          {labelShort}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="neo-tx-title">
+                            {tx.operatorId ? `${tx.operatorId} · ` : ''}
+                            {tx.accountNumber || tx.transactionIdDisplay}
+                          </div>
+                          <div className="neo-tx-sub">
+                            <StatusBadge status={tx.status} />
+                            <span>{new Date(tx.createdAt).toLocaleString()}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div className="neo-tx-amount">-{inr(tx.requestAmount)}</div>
+                        {Number(comm) > 0 ? (
+                          <div style={{ fontSize: '0.73rem', fontWeight: 700, color: '#15803D' }}>
+                            +{inr(comm)} comm
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.4rem', borderTop: '1px dashed var(--border)', paddingTop: '0.45rem' }}>
                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(tx)}>
-                        Receipt
+                        <FileText size={13} /> Receipt
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setDisputeTx(tx)
+                          setDisputeReason('')
+                        }}
+                      >
+                        Dispute
                       </button>
                       {tx.status === 'PENDING' ? (
-                        <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleCheckStatus(tx)}>
-                          Refresh
+                        <button type="button" className="btn btn-obsidian btn-sm" onClick={() => void handleCheckStatus(tx)}>
+                          <RefreshCw size={13} /> Refresh
                         </button>
                       ) : null}
                     </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>
