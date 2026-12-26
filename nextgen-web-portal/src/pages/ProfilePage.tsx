@@ -80,7 +80,7 @@ export function ProfilePage() {
       <div className="page-header">
         <div>
           <h1>Notifications &amp; Account</h1>
-          <p>Account profile, tenant details, security settings, and real-time alerts.</p>
+          <p>Manage your account details, security PIN, and notifications.</p>
         </div>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handleReadAll()}>
           <CheckCheck size={15} />
@@ -166,13 +166,13 @@ export function ProfilePage() {
               <div className="receipt-row"><span>Full Name</span><strong>{user?.fullName}</strong></div>
               <div className="receipt-row"><span>Username</span><strong>@{user?.username}</strong></div>
               <div className="receipt-row"><span>Role</span><span className="badge badge-info">{user?.role}</span></div>
-              <div className="receipt-row"><span>Tenant ID</span><code>{user?.tenantId}</code></div>
+              <div className="receipt-row"><span>Partner ID</span><code>{user?.tenantId}</code></div>
             </div>
           </section>
 
           <section className="panel">
             <div className="panel-header">
-              <h2>Tenant Branding</h2>
+              <h2>Business Details</h2>
               <div className="stat-icon gold"><Building2 size={16} /></div>
             </div>
             <div className="receipt-rows" style={{ borderTop: 'none', paddingTop: 0 }}>
@@ -219,24 +219,26 @@ export function ProfilePage() {
           </form>
 
           <form className="panel" onSubmit={handleSaveTpin}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <h2 style={{ margin: 0 }}>Transaction PIN (T-PIN)</h2>
+            <div className="panel-header">
+              <h2>Transaction PIN (T-PIN)</h2>
               <span className={tpinStatus?.hasTpin ? 'badge badge-ok' : 'badge badge-warn'}>
                 {tpinStatus?.hasTpin ? 'Configured' : 'Not Set'}
               </span>
             </div>
-            <div className="field">
+            <div className="form-field" style={{ marginBottom: '0.85rem' }}>
               <label>Current Login Password</label>
               <input
+                className="input"
                 required
                 type="password"
                 value={tpinPassword}
                 onChange={(e) => setTpinPassword(e.target.value)}
               />
             </div>
-            <div className="field">
-              <label>4-6 Digit Numeric T-PIN</label>
+            <div className="form-field" style={{ marginBottom: '1rem' }}>
+              <label>4–6 Digit Numeric T-PIN</label>
               <input
+                className="input"
                 required
                 type="password"
                 inputMode="numeric"
@@ -244,11 +246,11 @@ export function ProfilePage() {
                 minLength={4}
                 maxLength={6}
                 value={newTpin}
-                onChange={(e) => setNewTpin(e.target.value)}
-                placeholder="e.g. 246810"
+                onChange={(e) => setNewTpin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Enter 4–6 digit PIN"
               />
             </div>
-            <button type="submit" className="btn btn-primary">
+            <button type="submit" className="btn btn-obsidian" style={{ width: '100%', borderRadius: 999 }}>
               {tpinStatus?.hasTpin ? 'Reset T-PIN' : 'Set T-PIN'}
             </button>
           </form>

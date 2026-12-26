@@ -26,7 +26,7 @@ import {
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useBranding } from '../auth/BrandingContext'
-import { inr, Modal, NextGenLogo, StatusBadge } from '../components'
+import { inr, Modal, NextGenLogo, OtpInput, StatusBadge } from '../components'
 import type {
   BillFetchResult,
   CommissionPreview,
@@ -322,8 +322,8 @@ export function ServicesPage() {
       const res = await sendOtp('TRANSACTION', 'SMS', hasTpin ? tpin.trim() : undefined)
       setOtpHint(
         res.devOtp
-          ? `T-PIN verified. OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
-          : `OTP sent to ${res.maskedTarget}. Valid for ${Math.round(res.expiresInSeconds / 60)} min.`,
+          ? `OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
+          : `OTP sent to ${res.maskedTarget} · Valid for ${Math.round(res.expiresInSeconds / 60)} min`,
       )
     } catch (e) {
       setOtpHint(null)
@@ -363,6 +363,10 @@ export function ServicesPage() {
     }
     const num = Number(amount)
     if (!num || num <= 0) return
+    if (otpRequired && otp.trim().length !== 6) {
+      setError('Please enter all 6 digits of the verification OTP.')
+      return
+    }
     setLoading(true)
     setError(null)
     try {
@@ -399,7 +403,7 @@ export function ServicesPage() {
     } catch (e) {
       if (e instanceof ApiError && e.errorCode === 'OTP_REQUIRED') {
         setOtpRequired(true)
-        setError('OTP verification required for this transaction. Click "Send OTP" below.')
+        setError('OTP verification required for this transaction. Tap "Get OTP" below.')
       } else {
         setError(e instanceof Error ? e.message : 'Transaction failed')
       }
@@ -787,24 +791,18 @@ export function ServicesPage() {
                   disabled={hasTpin && tpin.trim().length < 4}
                   onClick={() => void handleSendOtp()}
                 >
-                  {hasTpin ? 'Verify T-PIN & Send OTP' : 'Send OTP'}
+                  Get OTP
                 </button>
               </div>
               {otpHint ? <div className="helper-inline-ok" style={{ marginBottom: 8 }}>{otpHint}</div> : null}
               {otpHint || !hasTpin ? (
-                <input
-                  className="input"
-                  required
-                  inputMode="numeric"
-                  minLength={6}
-                  maxLength={6}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Enter 6-digit OTP"
-                />
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label style={{ fontSize: '0.78rem', marginBottom: 6 }}>Enter 6-Digit OTP</label>
+                  <OtpInput value={otp} onChange={setOtp} autoFocus required />
+                </div>
               ) : (
                 <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                  Enter your T-PIN above first, then click &quot;Verify T-PIN &amp; Send OTP&quot;.
+                  Enter your T-PIN above and tap Get OTP.
                 </div>
               )}
             </div>

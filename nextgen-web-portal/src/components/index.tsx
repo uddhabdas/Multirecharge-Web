@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { CheckCircle2, ShieldCheck, X } from 'lucide-react'
 
 export function NextGenLogo({ size = 38 }: { size?: number }) {
@@ -6,21 +6,26 @@ export function NextGenLogo({ size = 38 }: { size?: number }) {
     <svg
       width={size}
       height={size}
-      viewBox="0 0 48 48"
+      viewBox="0 0 80 80"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       style={{ flexShrink: 0 }}
     >
       <defs>
-        <linearGradient id="ng-portal-grad" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#EC4899" />
-          <stop offset="50%" stopColor="#6D28D9" />
-          <stop offset="100%" stopColor="#F59E0B" />
+        <linearGradient id="np-logo-gold" x1="14" y1="12" x2="66" y2="68" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FCE366" />
+          <stop offset="50%" stopColor="#F7C948" />
+          <stop offset="100%" stopColor="#E5920E" />
         </linearGradient>
       </defs>
+      <rect width="80" height="80" rx="22" fill="#141519" />
+      <path d="M18 62V18H30L47 45V18H59V62H47L30 35V62H18Z" fill="#FFFFFF" />
       <path
-        d="M10 38V10H17.5L30.5 28V10H38V38H30.5L17.5 20V38H10Z"
-        fill="url(#ng-portal-grad)"
+        d="M52 13L37 42H48L42 67L66 34H53L59 13H52Z"
+        fill="url(#np-logo-gold)"
+        stroke="#141519"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
       />
     </svg>
   )
@@ -108,6 +113,133 @@ export function splitInr(n?: number | null): { whole: string; decimals: string }
   return { whole: `₹${fixed.slice(0, dotIdx)}`, decimals: fixed.slice(dotIdx) }
 }
 
+export function OtpInput({
+  value,
+  onChange,
+  length = 6,
+  disabled = false,
+  autoFocus = false,
+  required = false,
+}: {
+  value: string
+  onChange: (val: string) => void
+  length?: number
+  disabled?: boolean
+  autoFocus?: boolean
+  required?: boolean
+}) {
+  const inputRefs = useRef<Array<HTMLInputElement | null>>([])
+  const digits = Array.from({ length }, (_, idx) => value[idx] ?? '')
+
+  function commitDigits(nextArr: string[]) {
+    onChange(nextArr.join('').replace(/\D/g, '').slice(0, length))
+  }
+
+  function handleChange(idx: number, raw: string) {
+    const cleaned = raw.replace(/\D/g, '')
+    if (!cleaned) {
+      const next = [...digits]
+      next[idx] = ''
+      commitDigits(next)
+      return
+    }
+
+    // Handle SMS autofill or multi-character input pasted into a single box
+    if (cleaned.length > 1) {
+      const next = [...digits]
+      for (let i = 0; i < cleaned.length && idx + i < length; i += 1) {
+        next[idx + i] = cleaned[i]
+      }
+      commitDigits(next)
+      const targetIdx = Math.min(idx + cleaned.length, length - 1)
+      inputRefs.current[targetIdx]?.focus()
+      return
+    }
+
+    const next = [...digits]
+    next[idx] = cleaned
+    commitDigits(next)
+    if (idx < length - 1) {
+      inputRefs.current[idx + 1]?.focus()
+    }
+  }
+
+  function handleKeyDown(idx: number, e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Backspace') {
+      if (digits[idx]) {
+        e.preventDefault()
+        const next = [...digits]
+        next[idx] = ''
+        commitDigits(next)
+      } else if (idx > 0) {
+        e.preventDefault()
+        const next = [...digits]
+        next[idx - 1] = ''
+        commitDigits(next)
+        inputRefs.current[idx - 1]?.focus()
+      }
+    } else if (e.key === 'ArrowLeft' && idx > 0) {
+      e.preventDefault()
+      inputRefs.current[idx - 1]?.focus()
+    } else if (e.key === 'ArrowRight' && idx < length - 1) {
+      e.preventDefault()
+      inputRefs.current[idx + 1]?.focus()
+    }
+  }
+
+  function handlePaste(idx: number, e: ClipboardEvent<HTMLInputElement>) {
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '')
+    if (!pasted) return
+    e.preventDefault()
+    const next = [...digits]
+    for (let i = 0; i < pasted.length && idx + i < length; i += 1) {
+      next[idx + i] = pasted[i]
+    }
+    commitDigits(next)
+    const targetIdx = Math.min(idx + pasted.length, length - 1)
+    inputRefs.current[targetIdx]?.focus()
+  }
+
+  return (
+    <div className="otp-boxes" role="group" aria-label={`${length}-digit OTP`} style={{ position: 'relative' }}>
+      {required ? (
+        <input
+          tabIndex={-1}
+          aria-hidden="true"
+          required
+          value={digits.every(Boolean) ? value : ''}
+          onChange={() => {}}
+          onInvalid={(e) => (e.target as HTMLInputElement).setCustomValidity(`Enter all ${length} digits of OTP`)}
+          onInput={(e) => (e.target as HTMLInputElement).setCustomValidity('')}
+          style={{ position: 'absolute', opacity: 0, width: 1, height: 1, pointerEvents: 'none', bottom: 0, left: '50%' }}
+        />
+      ) : null}
+      {digits.map((digit, idx) => (
+        <input
+          key={idx}
+          ref={(el) => {
+            inputRefs.current[idx] = el
+          }}
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+          maxLength={idx === 0 ? length : 1}
+          disabled={disabled}
+          autoFocus={autoFocus && idx === 0}
+          aria-label={`OTP digit ${idx + 1}`}
+          className={`otp-box ${digit ? 'filled' : ''}`}
+          value={digit}
+          onChange={(e) => handleChange(idx, e.target.value)}
+          onKeyDown={(e) => handleKeyDown(idx, e)}
+          onPaste={(e) => handlePaste(idx, e)}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+      ))}
+    </div>
+  )
+}
+
 export function ChainedSecurityVerify({
   title = 'Security Authorization',
   hasTpin,
@@ -133,7 +265,7 @@ export function ChainedSecurityVerify({
   async function handleRequestOtp() {
     setStepError(null)
     if (hasTpin && tpin.trim().length < 4) {
-      setStepError('Enter your 4–6 digit T-PIN first to unlock OTP.')
+      setStepError('Enter your 4–6 digit T-PIN first.')
       return
     }
     setSending(true)
@@ -142,8 +274,8 @@ export function ChainedSecurityVerify({
       setOtpSent(true)
       setHint(
         res.devOtp
-          ? `T-PIN verified. OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
-          : `T-PIN verified. OTP sent to ${res.maskedTarget} (valid ${Math.round(res.expiresInSeconds / 60)} min).`,
+          ? `OTP sent to ${res.maskedTarget} (Dev OTP: ${res.devOtp})`
+          : `OTP sent to ${res.maskedTarget} · Valid for ${Math.round(res.expiresInSeconds / 60)} min`,
       )
     } catch (e) {
       setOtpSent(false)
@@ -198,14 +330,14 @@ export function ChainedSecurityVerify({
               disabled={sending || tpin.trim().length < 4}
               onClick={() => void handleRequestOtp()}
             >
-              {sending ? 'Verifying…' : otpSent ? 'Resend OTP' : 'Verify T-PIN & Send OTP'}
+              {sending ? 'Sending…' : otpSent ? 'Resend OTP' : 'Get OTP'}
             </button>
           </div>
         </div>
       ) : (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: '0.65rem' }}>
           <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-            Request verification OTP to authorize this change.
+            Request verification OTP to continue.
           </span>
           <button
             type="button"
@@ -213,7 +345,7 @@ export function ChainedSecurityVerify({
             disabled={sending}
             onClick={() => void handleRequestOtp()}
           >
-            {sending ? 'Sending…' : otpSent ? 'Resend OTP' : 'Send OTP'}
+            {sending ? 'Sending…' : otpSent ? 'Resend OTP' : 'Get OTP'}
           </button>
         </div>
       )}
@@ -223,21 +355,12 @@ export function ChainedSecurityVerify({
 
       {otpSent ? (
         <div className="form-field">
-          <label>{hasTpin ? 'Step 2: Verification OTP' : 'Verification OTP'}</label>
-          <input
-            className="input"
-            required
-            inputMode="numeric"
-            minLength={6}
-            maxLength={6}
-            value={otp}
-            onChange={(e) => onOtpChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            placeholder="Enter 6-digit OTP"
-          />
+          <label>{hasTpin ? 'Step 2: Enter 6-Digit OTP' : 'Enter 6-Digit OTP'}</label>
+          <OtpInput value={otp} onChange={onOtpChange} autoFocus required />
         </div>
       ) : hasTpin ? (
         <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-          OTP is sent only after your T-PIN is verified.
+          Enter your T-PIN above and tap Get OTP.
         </div>
       ) : null}
     </div>

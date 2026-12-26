@@ -7,7 +7,7 @@ export async function initNativeShell() {
 
   try {
     await StatusBar.setStyle({ style: Style.Dark })
-    await StatusBar.setBackgroundColor({ color: '#07111f' })
+    await StatusBar.setBackgroundColor({ color: '#141519' })
   } catch {
     // ignore on unsupported WebView/devices
   }

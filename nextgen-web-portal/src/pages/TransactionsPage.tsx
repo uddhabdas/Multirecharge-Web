@@ -437,17 +437,16 @@ export function TransactionsPage() {
       ) : null}
 
       {disputeTx ? (
-        <div className="modal-backdrop">
-          <form className="modal-card" onSubmit={handleSubmitDispute}>
-            <div className="modal-header">
-              <h2>Raise Dispute #{disputeTx.transactionIdDisplay}</h2>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDisputeTx(null)}>Close</button>
+        <Modal title={`Raise Dispute #${disputeTx.transactionIdDisplay}`} onClose={() => setDisputeTx(null)} maxWidth={480}>
+          <form onSubmit={handleSubmitDispute}>
+            <div className="receipt-rows" style={{ borderTop: 'none', paddingTop: 0 }}>
+              <div className="receipt-row"><span>Account</span><strong>{disputeTx.accountNumber || '—'}</strong></div>
+              <div className="receipt-row"><span>Amount</span><strong>{inr(disputeTx.requestAmount)}</strong></div>
             </div>
-            <div className="kv-row"><span>Account</span><strong>{disputeTx.accountNumber || '—'}</strong></div>
-            <div className="kv-row"><span>Amount</span><strong>{inr(disputeTx.requestAmount)}</strong></div>
-            <div className="field" style={{ marginTop: 12 }}>
+            <div className="form-field" style={{ marginTop: 14 }}>
               <label>Describe the issue</label>
               <textarea
+                className="textarea"
                 required
                 rows={4}
                 value={disputeReason}
@@ -457,12 +456,12 @@ export function TransactionsPage() {
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setDisputeTx(null)}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={submittingDispute}>
+              <button type="submit" className="btn btn-obsidian" disabled={submittingDispute} style={{ borderRadius: 999 }}>
                 {submittingDispute ? 'Submitting…' : 'Submit Dispute'}
               </button>
             </div>
           </form>
-        </div>
+        </Modal>
       ) : null}
     </div>
   )

@@ -44,162 +44,98 @@ export function LoginPage() {
     <div
       className="login-shell"
       style={{
-        background: '#FAF9FE',
+        background:
+          'radial-gradient(620px 320px at 50% -40px, rgba(247, 201, 72, 0.34), transparent 70%), radial-gradient(480px 260px at 90% 100%, rgba(247, 201, 72, 0.14), transparent 70%), #F6F5F0',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '2rem 1.25rem 4rem',
+        padding: 'max(2rem, env(safe-area-inset-top)) 1.25rem max(2.5rem, env(safe-area-inset-bottom))',
       }}
     >
-      {/* Top-left flowing purple & gold wave */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 500 260"
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: 'clamp(220px, 38vw, 440px)',
-          height: 'auto',
-          pointerEvents: 'none',
-          zIndex: 0,
-        }}
-      >
-        <defs>
-          <linearGradient id="tl-gold" x1="0" y1="0" x2="400" y2="180" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#FDE047" />
-          </linearGradient>
-          <linearGradient id="tl-purple" x1="0" y1="0" x2="260" y2="220" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#4C1D95" />
-            <stop offset="55%" stopColor="#6D28D9" />
-            <stop offset="100%" stopColor="#8B5CF6" />
-          </linearGradient>
-        </defs>
-        <path d="M0 0 H390 C280 50 180 140 0 185 Z" fill="url(#tl-gold)" />
-        <path d="M0 0 H280 C210 65 130 165 0 215 Z" fill="url(#tl-purple)" />
-      </svg>
-
-      {/* Bottom full-width flowing purple & gold waves */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 1440 260"
-        preserveAspectRatio="none"
-        style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          width: '100%',
-          height: 'clamp(110px, 18vh, 200px)',
-          pointerEvents: 'none',
-          zIndex: 0,
-        }}
-      >
-        <defs>
-          <linearGradient id="bot-gold" x1="600" y1="0" x2="1440" y2="220" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FDE047" />
-            <stop offset="55%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#FB923C" />
-          </linearGradient>
-          <linearGradient id="bot-purple-back" x1="0" y1="40" x2="1440" y2="240" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#8B5CF6" />
-            <stop offset="100%" stopColor="#6D28D9" />
-          </linearGradient>
-          <linearGradient id="bot-purple-front" x1="0" y1="80" x2="1440" y2="260" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#5B21B6" />
-            <stop offset="50%" stopColor="#7C3AED" />
-            <stop offset="100%" stopColor="#4F46E5" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M0 160 C260 60 440 210 740 165 C1020 125 1180 10 1440 35 V260 H0 Z"
-          fill="url(#bot-gold)"
-        />
-        <path
-          d="M0 70 C240 140 480 220 820 175 C1100 135 1270 115 1440 140 V260 H0 Z"
-          fill="url(#bot-purple-back)"
-          opacity="0.88"
-        />
-        <path
-          d="M0 115 C300 230 620 200 940 140 C1180 95 1330 135 1440 165 V260 H0 Z"
-          fill="url(#bot-purple-front)"
-        />
-      </svg>
-
-      {/* Top-right solid purple tenant pill */}
+      {/* Top-right Obsidian Partner pill */}
       <button
         type="button"
         onClick={() => setShowTenantInput((v) => !v)}
-        title="Click to switch Tenant / Brand ID"
+        title="Switch Partner Code"
         style={{
           position: 'absolute',
-          top: '1.25rem',
-          right: '1.5rem',
+          top: 'max(1.15rem, env(safe-area-inset-top))',
+          right: '1.25rem',
           zIndex: 3,
-          background: 'var(--primary-gradient)',
-          color: '#FFFFFF',
-          border: 'none',
+          background: '#141519',
+          color: '#F7C948',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
           borderRadius: 999,
-          padding: '0.4rem 1.05rem',
-          fontSize: '0.84rem',
+          padding: '0.42rem 1rem',
+          fontSize: '0.8rem',
           fontWeight: 700,
-          boxShadow: '0 6px 16px rgba(109, 40, 217, 0.28)',
+          boxShadow: '0 8px 20px rgba(20, 21, 25, 0.16)',
         }}
       >
         {branding.brandName}
       </button>
 
-      {/* Centered Brand Header above the white card */}
+      {/* Centered Brand Header */}
       <div style={{ textAlign: 'center', position: 'relative', zIndex: 2, marginBottom: '1.35rem' }}>
-        <div style={{ display: 'inline-flex', justifyContent: 'center', marginBottom: '0.45rem' }}>
+        <div
+          style={{
+            display: 'inline-flex',
+            justifyContent: 'center',
+            marginBottom: '0.6rem',
+            boxShadow: '0 14px 28px rgba(20, 21, 25, 0.18)',
+            borderRadius: 16,
+          }}
+        >
           {branding.logoUrl ? (
             <img
               src={branding.logoUrl}
               alt={branding.brandName}
-              style={{ width: 52, height: 52, borderRadius: 12, objectFit: 'cover' }}
+              style={{ width: 58, height: 58, borderRadius: 16, objectFit: 'cover' }}
             />
           ) : (
-            <NextGenLogo size={52} />
+            <NextGenLogo size={58} />
           )}
         </div>
         <h1
           style={{
             margin: 0,
             fontFamily: 'var(--font-display)',
-            fontSize: '1.85rem',
+            fontSize: '1.9rem',
             fontWeight: 800,
             letterSpacing: '-0.03em',
-            color: 'var(--text-primary)',
+            color: '#141519',
           }}
         >
           {branding.brandName}
         </h1>
-        <div style={{ fontSize: '0.98rem', fontWeight: 500, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
+        <div style={{ fontSize: '0.92rem', fontWeight: 600, color: '#141519', opacity: 0.78, marginTop: '0.15rem' }}>
           {branding.businessName}
         </div>
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
-          Recharge · Bill Pay · DMT · Earn
+        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+          Mobile Recharge · Bill Pay · Money Transfer
         </div>
       </div>
 
-      {/* White Login Card */}
+      {/* Neo-Fintech Login Card */}
       <form
         className="login-card"
         onSubmit={onSubmit}
         style={{
           maxWidth: 400,
-          padding: '1.75rem 1.65rem',
-          borderRadius: 18,
-          boxShadow: '0 14px 40px rgba(88, 28, 135, 0.08)',
+          padding: '1.75rem 1.6rem',
+          borderRadius: 24,
+          border: '1px solid #EAE6DC',
+          background: '#FFFFFF',
+          boxShadow: '0 18px 44px rgba(20, 21, 25, 0.08)',
         }}
       >
         <div style={{ marginBottom: '1.15rem' }}>
-          <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.32rem', fontWeight: 700 }}>
-            Partner Login
+          <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.28rem', fontWeight: 800, color: '#141519' }}>
+            Sign In
           </h2>
           <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
-            Sign in to your retailer/distributor account
+            Enter your mobile number or user ID to continue
           </p>
         </div>
 
@@ -211,7 +147,7 @@ export function LoginPage() {
 
         {showTenantInput ? (
           <div className="form-field" style={{ marginBottom: '0.9rem' }}>
-            <label htmlFor="tenantId">Tenant / Brand ID</label>
+            <label htmlFor="tenantId">Partner Code</label>
             <div style={{ position: 'relative' }}>
               <Building2
                 size={16}
@@ -337,35 +273,39 @@ export function LoginPage() {
         </div>
 
         <button
-          className="btn btn-primary"
+          className="btn btn-obsidian"
           type="submit"
           disabled={loading}
-          style={{ width: '100%', height: 46, fontSize: '0.98rem', borderRadius: 12 }}
+          style={{ width: '100%', height: 48, fontSize: '0.96rem', borderRadius: 999 }}
         >
-          {loading ? 'Signing in…' : 'Login'}
+          {loading ? 'Signing in…' : 'Continue'}
           <ArrowRight size={18} />
         </button>
       </form>
 
-      {/* Tenant Switcher below card */}
+      {/* Subtle Partner Switcher & Footer */}
       <div
         style={{
           position: 'relative',
           zIndex: 2,
-          marginTop: '0.95rem',
+          marginTop: '1rem',
           display: 'flex',
-          gap: '0.55rem',
-          flexWrap: 'wrap',
-          justifyContent: 'center',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '0.4rem',
         }}
       >
         <button
           className="btn btn-ghost btn-sm"
           type="button"
           onClick={() => setShowTenantInput((v) => !v)}
+          style={{ borderRadius: 999 }}
         >
-          Tenant: {tenantId}
+          Partner: {tenantId}
         </button>
+        <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+          100% Safe &amp; Secured Payments · Powered by NexTech
+        </span>
       </div>
     </div>
   )

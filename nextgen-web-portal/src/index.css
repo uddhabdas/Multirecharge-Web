@@ -1662,3 +1662,120 @@ tbody tr:hover td {
     gap: 0.5rem;
   }
 }
+
+.otp-boxes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 340px;
+}
+
+.otp-box {
+  width: 100%;
+  height: 48px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--obsidian);
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease, transform 100ms ease;
+}
+
+.otp-box:focus {
+  border-color: var(--obsidian);
+  background: #FFFDF5;
+  box-shadow: 0 0 0 3px rgba(247, 201, 72, 0.35);
+  transform: translateY(-1px);
+}
+
+.otp-box.filled {
+  border-color: var(--obsidian);
+  background: var(--surface-secondary);
+}
+
+@media (max-width: 420px) {
+  .otp-boxes {
+    gap: 0.38rem;
+  }
+  .otp-box {
+    height: 44px;
+    border-radius: 12px;
+    font-size: 1.05rem;
+  }
+}
+
+/* Native Mobile & Capacitor Ergonomics */
+html {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.85rem;
+}
+
+.field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.btn,
+.neo-service-tile,
+.neo-tx-item,
+.bottom-nav a,
+.amount-chip {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.btn:active:not(:disabled),
+.neo-service-tile:active,
+.amount-chip:active,
+.bottom-nav a:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 960px) {
+  .topbar {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+  }
+}
+
+@media (max-width: 640px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-card {
+    border-radius: 24px 24px 0 0;
+    padding: 1.25rem 1.15rem max(1.4rem, env(safe-area-inset-bottom));
+    max-height: 88vh;
+    animation: neoSheetUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes neoSheetUp {
+  from {
+    transform: translateY(28px);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}

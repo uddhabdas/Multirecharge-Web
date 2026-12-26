@@ -311,7 +311,13 @@ export function PortalLayout() {
             </div>
             <div style={{ minWidth: 0 }}>
               <strong>{branding.brandName}</strong>
-              <span>{user?.role} · {user?.tenantId}</span>
+              <span>
+                {user?.role === 'RETAILER'
+                  ? 'Verified Merchant'
+                  : user?.role === 'DISTRIBUTOR'
+                    ? 'Distributor Partner'
+                    : `${user?.role} · ${user?.tenantId}`}
+              </span>
             </div>
           </div>
           <button

@@ -17,8 +17,8 @@ interface BrandingContextValue {
 
 const DEFAULT_BRANDING: TenantBranding = {
   tenantId: getActiveTenantId(),
-  brandName: 'NextGen Pay',
-  businessName: 'Partner Portal',
+  brandName: 'NexPay',
+  businessName: 'NexTech Merchant Portal',
   primaryColor: '#6D28D9',
   secondaryColor: '#4F46E5',
 }
@@ -26,7 +26,7 @@ const DEFAULT_BRANDING: TenantBranding = {
 const BrandingContext = createContext<BrandingContextValue | null>(null)
 
 function applyTheme(b: TenantBranding) {
-  document.title = `${b.brandName} · Partner Portal`
+  document.title = `${b.brandName} · Merchant Portal`
   if (b.primaryColor) {
     document.documentElement.style.setProperty('--primary', b.primaryColor)
     document.documentElement.style.setProperty('--accent', b.primaryColor)

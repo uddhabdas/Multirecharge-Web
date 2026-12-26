@@ -9,6 +9,7 @@ import {
   uploadKycDocument,
 } from '../api/portal'
 import { useAuth } from '../auth/AuthContext'
+import { Modal } from '../components'
 import type {
   KycDocType,
   KycDocumentItem,
@@ -46,6 +47,9 @@ export function SupportKycPage() {
   const [docNumber, setDocNumber] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [rejectDocId, setRejectDocId] = useState<string | null>(null)
+  const [rejectReason, setRejectReason] = useState('Document unclear or mismatch')
+  const [rejecting, setRejecting] = useState(false)
 
   async function load() {
     setError(null)
@@ -122,15 +126,24 @@ export function SupportKycPage() {
     }
   }
 
-  async function handleReject(id: string) {
-    const reason = window.prompt('Rejection reason:', 'Document unclear or mismatch')
-    if (!reason) return
+  function openRejectModal(id: string) {
+    setRejectDocId(id)
+    setRejectReason('Document unclear or mismatch')
+  }
+
+  async function handleConfirmReject(e: FormEvent) {
+    e.preventDefault()
+    if (!rejectDocId || !rejectReason.trim()) return
+    setRejecting(true)
     try {
-      await rejectKycDocument(id, reason)
+      await rejectKycDocument(rejectDocId, rejectReason.trim())
       setNotice('KYC rejected.')
+      setRejectDocId(null)
       await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Rejection failed')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Rejection failed')
+    } finally {
+      setRejecting(false)
     }
   }
 
@@ -139,24 +152,24 @@ export function SupportKycPage() {
       <div className="page-header">
         <div>
           <h1>Support &amp; KYC</h1>
-          <p>Raise transaction disputes, track ticket resolution SLAs, and complete outlet KYC.</p>
+          <p>Get help with transactions, track ticket updates, and complete outlet KYC verification.</p>
         </div>
       </div>
 
       {error ? <div className="error-box">{error}</div> : null}
       {notice ? <div className="ok-box">{notice}</div> : null}
 
-      <div className="tabs">
+      <div className="tabs" style={{ marginBottom: '1.15rem' }}>
         <button
           type="button"
-          className={`tab-btn ${tab === 'tickets' ? 'active' : ''}`}
+          className={`tab ${tab === 'tickets' ? 'active' : ''}`}
           onClick={() => setTab('tickets')}
         >
           Support Tickets ({tickets.length})
         </button>
         <button
           type="button"
-          className={`tab-btn ${tab === 'kyc' ? 'active' : ''}`}
+          className={`tab ${tab === 'kyc' ? 'active' : ''}`}
           onClick={() => setTab('kyc')}
         >
           KYC Documents ({myDocs.length})
@@ -166,11 +179,13 @@ export function SupportKycPage() {
       {tab === 'tickets' ? (
         <div className="grid-2">
           <form className="panel" onSubmit={handleCreateTicket}>
-            <h2>Raise Support Ticket</h2>
-            <div className="form-grid">
-              <div className="field">
+            <div className="panel-header">
+              <h2>Raise Support Ticket</h2>
+            </div>
+            <div className="form-grid" style={{ marginBottom: '0.85rem' }}>
+              <div className="form-field">
                 <label>Category</label>
-                <select value={category} onChange={(e) => setCategory(e.target.value as TicketCategory)}>
+                <select className="select" value={category} onChange={(e) => setCategory(e.target.value as TicketCategory)}>
                   <option value="TRANSACTION_DISPUTE">Transaction Dispute</option>
                   <option value="WALLET_ISSUE">Wallet / Fund Issue</option>
                   <option value="KYC_QUERY">KYC Query</option>
@@ -178,27 +193,29 @@ export function SupportKycPage() {
                   <option value="GENERAL">General</option>
                 </select>
               </div>
-              <div className="field">
+              <div className="form-field">
                 <label>Priority</label>
-                <select value={priority} onChange={(e) => setPriority(e.target.value)}>
+                <select className="select" value={priority} onChange={(e) => setPriority(e.target.value)}>
                   <option value="LOW">LOW</option>
                   <option value="NORMAL">NORMAL</option>
                   <option value="HIGH">HIGH</option>
                 </select>
               </div>
             </div>
-            <div className="field">
+            <div className="form-field" style={{ marginBottom: '0.85rem' }}>
               <label>Subject</label>
               <input
+                className="input"
                 required
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="e.g. Recharge pending over 10 mins"
               />
             </div>
-            <div className="field">
+            <div className="form-field" style={{ marginBottom: '1rem' }}>
               <label>Description</label>
               <textarea
+                className="textarea"
                 required
                 rows={4}
                 value={description}
@@ -206,7 +223,7 @@ export function SupportKycPage() {
                 placeholder="Include transaction ID, mobile number, and exact issue..."
               />
             </div>
-            <button type="submit" className="btn btn-primary" disabled={savingTicket}>
+            <button type="submit" className="btn btn-obsidian" disabled={savingTicket} style={{ width: '100%', borderRadius: 999 }}>
               {savingTicket ? 'Submitting…' : 'Create Ticket'}
             </button>
           </form>
@@ -257,33 +274,37 @@ export function SupportKycPage() {
         <div className="stack">
           <div className="grid-2">
             <form className="panel" onSubmit={handleUploadKyc}>
-              <h2>Upload KYC Document</h2>
-              <div className="field">
+              <div className="panel-header">
+                <h2>Upload KYC Document</h2>
+              </div>
+              <div className="form-field" style={{ marginBottom: '0.85rem' }}>
                 <label>Document Type</label>
-                <select value={docType} onChange={(e) => setDocType(e.target.value as KycDocType)}>
+                <select className="select" value={docType} onChange={(e) => setDocType(e.target.value as KycDocType)}>
                   {DOC_TYPES.map((d) => (
                     <option key={d.value} value={d.value}>{d.label}</option>
                   ))}
                 </select>
               </div>
-              <div className="field">
+              <div className="form-field" style={{ marginBottom: '0.85rem' }}>
                 <label>Document Number (Optional)</label>
                 <input
+                  className="input"
                   value={docNumber}
                   onChange={(e) => setDocNumber(e.target.value)}
                   placeholder="PAN / Aadhaar last 4 / GSTIN"
                 />
               </div>
-              <div className="field">
+              <div className="form-field" style={{ marginBottom: '1rem' }}>
                 <label>File (JPG, PNG, WebP, PDF)</label>
                 <input
+                  className="input"
                   required
                   type="file"
                   accept="image/*,.pdf"
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 />
               </div>
-              <button type="submit" className="btn btn-primary" disabled={uploading}>
+              <button type="submit" className="btn btn-obsidian" disabled={uploading} style={{ width: '100%', borderRadius: 999 }}>
                 {uploading ? 'Uploading…' : 'Submit for Verification'}
               </button>
             </form>
@@ -358,7 +379,7 @@ export function SupportKycPage() {
                             <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleApprove(d.id)}>
                               Approve
                             </button>
-                            <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleReject(d.id)}>
+                            <button type="button" className="btn btn-danger btn-sm" onClick={() => openRejectModal(d.id)}>
                               Reject
                             </button>
                           </div>
@@ -372,6 +393,32 @@ export function SupportKycPage() {
           ) : null}
         </div>
       )}
+
+      {rejectDocId ? (
+        <Modal title="Reject KYC Document" onClose={() => setRejectDocId(null)} maxWidth={440}>
+          <form onSubmit={handleConfirmReject}>
+            <div className="form-field">
+              <label>Rejection Reason</label>
+              <textarea
+                className="textarea"
+                required
+                rows={3}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Explain clearly so the partner can re-upload..."
+              />
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setRejectDocId(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-danger" disabled={rejecting}>
+                {rejecting ? 'Rejecting…' : 'Confirm Reject'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
     </div>
   )
 }
