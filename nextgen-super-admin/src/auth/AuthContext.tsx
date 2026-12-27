@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       token,
-      isAuthenticated: Boolean(token && user),
+      isAuthenticated: Boolean(token && user && user.role === 'SUPER_ADMIN'),
       login,
       logout,
     }),

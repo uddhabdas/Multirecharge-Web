@@ -1,11 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
   BarChart3,
   Bell,
   Building2,
-  CreditCard,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -17,7 +16,6 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { fetchAdminDashboard } from '../api/admin'
 import { useAuth } from '../auth/AuthContext'
 import { NextGenLogo } from '../components'
 
@@ -25,7 +23,6 @@ const links = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/tenants', label: 'Tenants', icon: Building2 },
   { to: '/users', label: 'Users & Wallets', icon: Users },
-  { to: '/fund-requests', label: 'Fund Requests', icon: CreditCard, badgeKey: 'pendingFunds' as const },
   { to: '/providers', label: 'Providers', icon: PlugZap },
   { to: '/commission', label: 'Commission', icon: Percent },
   { to: '/notices', label: 'Notices to Admins', icon: Megaphone },
@@ -37,7 +34,6 @@ const PAGE_TITLES: Record<string, string> = {
   '/': 'Dashboard',
   '/tenants': 'Tenants',
   '/users': 'Users & Wallets',
-  '/fund-requests': 'Fund Requests',
   '/providers': 'Providers & Services',
   '/commission': 'Commission Profiles',
   '/notices': 'Notices to Admins',
@@ -51,19 +47,6 @@ export function AdminLayout() {
   const navigate = useNavigate()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [globalSearch, setGlobalSearch] = useState('')
-  const [pendingFunds, setPendingFunds] = useState<number>(0)
-
-  useEffect(() => {
-    let alive = true
-    fetchAdminDashboard()
-      .then((d) => {
-        if (alive) setPendingFunds(d.pendingFundRequestCount ?? 0)
-      })
-      .catch(() => undefined)
-    return () => {
-      alive = false
-    }
-  }, [location.pathname])
 
   const fullName = user?.fullName || user?.username || 'Super Admin'
   const firstName = fullName.split(' ')[0]
@@ -118,7 +101,6 @@ export function AdminLayout() {
         <nav className="nav">
           {links.map((link) => {
             const Icon = link.icon
-            const showBadge = link.badgeKey === 'pendingFunds' && pendingFunds > 0
             return (
               <NavLink
                 key={link.to}
@@ -131,7 +113,6 @@ export function AdminLayout() {
                   <Icon size={17} />
                   <span>{link.label}</span>
                 </span>
-                {showBadge ? <span className="nav-badge">{pendingFunds}</span> : null}
               </NavLink>
             )
           })}
@@ -191,12 +172,11 @@ export function AdminLayout() {
             <button
               type="button"
               className="icon-btn"
-              onClick={() => navigate('/fund-requests')}
-              aria-label="Pending fund requests"
-              title="Pending fund requests"
+              onClick={() => navigate('/support-kyc')}
+              aria-label="Support and KYC queue"
+              title="Support & KYC Queue"
             >
               <Bell size={17} />
-              {pendingFunds > 0 ? <span className="notif-dot">{pendingFunds}</span> : null}
             </button>
             <span className="session-pill desktop-only">
               <span className="session-dot" />
@@ -240,11 +220,10 @@ export function AdminLayout() {
                 <button
                   type="button"
                   className="icon-btn"
-                  onClick={() => navigate('/fund-requests')}
-                  aria-label="Notifications"
+                  onClick={() => navigate('/support-kyc')}
+                  aria-label="Support and KYC"
                 >
                   <Bell size={17} />
-                  {pendingFunds > 0 ? <span className="notif-dot">{pendingFunds}</span> : null}
                 </button>
                 <div className="topbar-avatar" style={{ width: 32, height: 32, fontSize: '0.72rem' }}>
                   {initials}
@@ -279,11 +258,10 @@ export function AdminLayout() {
               <button
                 type="button"
                 className="icon-btn"
-                onClick={() => navigate('/fund-requests')}
-                aria-label="Notifications"
+                onClick={() => navigate('/support-kyc')}
+                aria-label="Support and KYC"
               >
                 <Bell size={17} />
-                {pendingFunds > 0 ? <span className="notif-dot">{pendingFunds}</span> : null}
               </button>
             </>
           )}
@@ -308,9 +286,9 @@ export function AdminLayout() {
           <Users size={18} />
           <span>Users</span>
         </NavLink>
-        <NavLink to="/fund-requests" className={({ isActive }) => (isActive ? 'active' : undefined)}>
-          <CreditCard size={18} />
-          <span>Funds</span>
+        <NavLink to="/providers" className={({ isActive }) => (isActive ? 'active' : undefined)}>
+          <PlugZap size={18} />
+          <span>Providers</span>
         </NavLink>
         <NavLink to="/reports" className={({ isActive }) => (isActive ? 'active' : undefined)}>
           <BarChart3 size={18} />

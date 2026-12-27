@@ -10,7 +10,6 @@ import { UsersPage } from './pages/UsersPage'
 import { ProvidersPage } from './pages/ProvidersPage'
 import { CommissionPage } from './pages/CommissionPage'
 import { ReportsPage } from './pages/ReportsPage'
-import { FundRequestsPage } from './pages/FundRequestsPage'
 import { SupportKycPage } from './pages/SupportKycPage'
 import { NoticesPage } from './pages/NoticesPage'
 
@@ -26,7 +25,6 @@ export default function App() {
                 <Route index element={<DashboardPage />} />
                 <Route path="tenants" element={<TenantsPage />} />
                 <Route path="users" element={<UsersPage />} />
-                <Route path="fund-requests" element={<FundRequestsPage />} />
                 <Route path="providers" element={<ProvidersPage />} />
                 <Route path="commission" element={<CommissionPage />} />
                 <Route path="notices" element={<NoticesPage />} />
