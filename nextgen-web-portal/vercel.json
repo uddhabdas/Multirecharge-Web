@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/(.*)",
+      "destination": "http://3.111.57.215/api/$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
