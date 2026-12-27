@@ -640,8 +640,12 @@ export function TenantsPage() {
                       className="input"
                       readOnly
                       disabled
-                      value={previewSlug(form.brandName)}
-                      title="Unique Tenant ID is automatically generated from the Brand Name on save"
+                      value={
+                        previewSlug(form.brandName) === 'auto-generated'
+                          ? 'auto-generated (4-digit code)'
+                          : `${previewSlug(form.brandName)}-####`
+                      }
+                      title="Unique Tenant ID with 4-digit random number is automatically generated on save"
                     />
                   </div>
                   <div className="form-field full">
