@@ -591,6 +591,46 @@ export function listTenantProviders() {
   return apiRequest<ProviderPoolItem[]>('/v1/providers')
 }
 
+export function listProviderAdapters() {
+  return apiRequest<Array<{ providerCode: string; providerType: string; supportedTypes: string[] }>>(
+    '/v1/providers/adapters',
+  )
+}
+
+export function upsertTenantProvider(payload: {
+  id?: string
+  providerCode: string
+  displayName: string
+  providerType: string
+  enabled: boolean
+  priority: number
+  supportedServices: string[]
+  credentials?: Record<string, string>
+  config?: Record<string, unknown>
+}) {
+  return apiRequest<ProviderPoolItem>('/v1/providers', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function toggleTenantProvider(providerId: string, enabled: boolean) {
+  return apiRequest<ProviderPoolItem>(
+    `/v1/providers/${encodeURIComponent(providerId)}/toggle`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled }),
+    },
+  )
+}
+
+export function resetTenantProviderHealth(providerId: string) {
+  return apiRequest<ProviderPoolItem>(
+    `/v1/providers/${encodeURIComponent(providerId)}/reset-health`,
+    { method: 'POST' },
+  )
+}
+
 export function loadProviderPoolFund(
   providerId: string,
   payload: { amount: number; bankReference?: string; tpin?: string; otp?: string },

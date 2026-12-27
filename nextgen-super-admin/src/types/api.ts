@@ -1,4 +1,4 @@
-export type Role = 'SUPER_ADMIN' | 'DISTRIBUTOR' | 'RETAILER' | 'STAFF'
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'DISTRIBUTOR' | 'RETAILER' | 'STAFF'
 export type TenantStatus = 'ACTIVE' | 'SUSPENDED' | 'TERMINATED'
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'LOCKED' | 'PENDING_APPROVAL'
 export type SubscriptionPlan = 'STARTER' | 'PROFESSIONAL' | 'ENTERPRISE' | 'CUSTOM'
@@ -88,7 +88,58 @@ export interface TenantSummary {
   transactionsDisabledReason?: string | null
   transactionsDisabledAt?: string | null
   userCount: number
+  adminCount?: number
+  distributorCount?: number
+  retailerCount?: number
   createdAt: string
+}
+
+export interface TenantTree {
+  tenantId: string
+  brandName: string
+  businessName: string
+  status: TenantStatus
+  totalAdmins: number
+  totalDistributors: number
+  totalRetailers: number
+  admins: Array<{
+    userId: string
+    username: string
+    fullName: string
+    email?: string
+    mobile?: string
+    status: UserStatus
+  }>
+  distributors: Array<{
+    distributorId: string
+    userId: string
+    username: string
+    fullName: string
+    mobile?: string
+    email?: string
+    status: UserStatus
+    retailerCount: number
+    retailers: Array<{
+      retailerId: string
+      ownerUserId?: string
+      shopName: string
+      city?: string
+      state?: string
+      contactMobile?: string
+      status: string
+      kycVerified?: boolean
+    }>
+  }>
+  directRetailers: Array<{
+    retailerId: string
+    ownerUserId?: string
+    shopName: string
+    city?: string
+    state?: string
+    contactMobile?: string
+    status: string
+    kycVerified?: boolean
+  }>
 }
 
 export interface CreateTenantPayload {

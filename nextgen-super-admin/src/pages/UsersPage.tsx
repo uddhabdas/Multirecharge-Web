@@ -85,10 +85,11 @@ export function UsersPage() {
         setUsers(uPage.content)
         setTotalPages(Math.max(uPage.totalPages, 1))
         setTotalElements(uPage.totalElements)
-        setTenants(tList)
+        const clientTenants = tList.filter((t) => t.tenantId !== 'nextgen-super-admin')
+        setTenants(clientTenants)
         setForm((prev) => ({
           ...prev,
-          tenantId: prev.tenantId || tList[0]?.tenantId || '',
+          tenantId: prev.tenantId || clientTenants[0]?.tenantId || '',
         }))
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load users')
@@ -254,7 +255,7 @@ export function UsersPage() {
           }}
         >
           <option value="">All Roles</option>
-          <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+          <option value="ADMIN">ADMIN</option>
           <option value="DISTRIBUTOR">DISTRIBUTOR</option>
           <option value="RETAILER">RETAILER</option>
           <option value="STAFF">STAFF</option>
@@ -448,9 +449,8 @@ export function UsersPage() {
                   onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
                 >
                   <option value="DISTRIBUTOR">DISTRIBUTOR</option>
-                  <option value="RETAILER">RETAILER</option>
+                  <option value="ADMIN">ADMIN</option>
                   <option value="STAFF">STAFF</option>
-                  <option value="SUPER_ADMIN">SUPER_ADMIN</option>
                 </select>
               </div>
               <div className="form-field">

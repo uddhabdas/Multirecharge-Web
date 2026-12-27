@@ -28,6 +28,7 @@ import type {
   SupportTicketItem,
   TenantStatus,
   TenantSummary,
+  TenantTree,
   TicketStatus,
   TransactionItem,
   UserStatus,
@@ -43,6 +44,10 @@ export function fetchAdminDashboard() {
 export function listTenants(status?: TenantStatus) {
   const qs = status ? `?status=${encodeURIComponent(status)}` : ''
   return apiRequest<TenantSummary[]>(`/v1/tenants${qs}`)
+}
+
+export function getTenantTree(tenantId: string) {
+  return apiRequest<TenantTree>(`/v1/tenants/${encodeURIComponent(tenantId)}/tree`)
 }
 
 export function createTenant(payload: CreateTenantPayload) {

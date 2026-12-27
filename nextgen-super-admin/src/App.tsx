@@ -8,7 +8,6 @@ import { DashboardPage } from './pages/DashboardPage'
 import { TenantsPage } from './pages/TenantsPage'
 import { UsersPage } from './pages/UsersPage'
 import { ProvidersPage } from './pages/ProvidersPage'
-import { CommissionPage } from './pages/CommissionPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { SupportKycPage } from './pages/SupportKycPage'
 import { NoticesPage } from './pages/NoticesPage'
@@ -26,7 +25,6 @@ export default function App() {
                 <Route path="tenants" element={<TenantsPage />} />
                 <Route path="users" element={<UsersPage />} />
                 <Route path="providers" element={<ProvidersPage />} />
-                <Route path="commission" element={<CommissionPage />} />
                 <Route path="notices" element={<NoticesPage />} />
                 <Route path="support-kyc" element={<SupportKycPage />} />
                 <Route path="reports" element={<ReportsPage />} />

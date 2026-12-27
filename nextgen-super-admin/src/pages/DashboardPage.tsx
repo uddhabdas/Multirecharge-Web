@@ -9,7 +9,6 @@ import {
   CreditCard,
   Eye,
   EyeOff,
-  Percent,
   PlugZap,
   Plus,
   RefreshCw,
@@ -250,7 +249,8 @@ export function DashboardPage() {
                   <th>#</th>
                   <th>Tenant / Brand</th>
                   <th>Plan</th>
-                  <th>Users</th>
+                  <th>Distributors</th>
+                  <th>Retailers</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -258,7 +258,7 @@ export function DashboardPage() {
               <tbody>
                 {recentTenants.length === 0 ? (
                   <tr>
-                    <td colSpan={6} style={{ color: 'var(--text-secondary)' }}>
+                    <td colSpan={7} style={{ color: 'var(--text-secondary)' }}>
                       No tenants found.
                     </td>
                   </tr>
@@ -288,7 +288,8 @@ export function DashboardPage() {
                       <td>
                         <span className="badge badge-info">{t.subscriptionPlan || 'NONE'}</span>
                       </td>
-                      <td><strong>{t.userCount}</strong></td>
+                      <td><strong>{t.distributorCount ?? 0}</strong></td>
+                      <td><strong>{t.retailerCount ?? 0}</strong></td>
                       <td><StatusBadge status={t.status} /></td>
                       <td>
                         <ActionMenu
@@ -332,7 +333,7 @@ export function DashboardPage() {
                         <div style={{ minWidth: 0 }}>
                           <strong style={{ fontSize: '0.86rem' }}>{t.brandName}</strong>
                           <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
-                            {t.tenantId} · {t.userCount} Users
+                            {t.tenantId} · {t.distributorCount ?? 0} Dist · {t.retailerCount ?? 0} Ret
                           </div>
                         </div>
                       </div>
@@ -352,12 +353,12 @@ export function DashboardPage() {
           <h2>Operations Shortcuts</h2>
         </div>
         <div className="shortcuts-grid">
-          <Link to="/users" className="shortcut-card">
+          <Link to="/tenants" className="shortcut-card">
             <div className="shortcut-left">
-              <div className="stat-icon purple"><Users size={18} /></div>
+              <div className="stat-icon purple"><Building2 size={18} /></div>
               <div style={{ minWidth: 0 }}>
-                <div className="shortcut-title">Users &amp; Top-up</div>
-                <div className="shortcut-sub">Create users, manage wallet</div>
+                <div className="shortcut-title">Tenants &amp; Tree</div>
+                <div className="shortcut-sub">Onboard, hierarchy &amp; plans</div>
               </div>
             </div>
             <ChevronRight size={16} color="var(--text-secondary)" />
@@ -367,19 +368,19 @@ export function DashboardPage() {
             <div className="shortcut-left">
               <div className="stat-icon purple"><PlugZap size={18} /></div>
               <div style={{ minWidth: 0 }}>
-                <div className="shortcut-title">Providers</div>
-                <div className="shortcut-sub">Configure providers &amp; services</div>
+                <div className="shortcut-title">Service Access</div>
+                <div className="shortcut-sub">Control allowed tenant modules</div>
               </div>
             </div>
             <ChevronRight size={16} color="var(--text-secondary)" />
           </Link>
 
-          <Link to="/commission" className="shortcut-card">
+          <Link to="/users" className="shortcut-card">
             <div className="shortcut-left">
-              <div className="stat-icon purple"><Percent size={18} /></div>
+              <div className="stat-icon purple"><Users size={18} /></div>
               <div style={{ minWidth: 0 }}>
-                <div className="shortcut-title">Commission</div>
-                <div className="shortcut-sub">Manage commission profiles</div>
+                <div className="shortcut-title">Users &amp; Directory</div>
+                <div className="shortcut-sub">Tenant admins, dist &amp; retailers</div>
               </div>
             </div>
             <ChevronRight size={16} color="var(--text-secondary)" />

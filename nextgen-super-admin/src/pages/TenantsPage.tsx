@@ -1,8 +1,24 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Building2, Palette, Plus, Power, RefreshCw, Search, Settings2, ShieldAlert, ShieldCheck } from 'lucide-react'
+import {
+  Building2,
+  ChevronDown,
+  ChevronRight,
+  Network,
+  Palette,
+  Plus,
+  Power,
+  RefreshCw,
+  Search,
+  Settings2,
+  ShieldAlert,
+  ShieldCheck,
+  Store,
+  Users,
+} from 'lucide-react'
 import {
   createTenant,
   enableTenantTransactions,
+  getTenantTree,
   listTenants,
   pauseTenantTransactions,
   updateTenantBranding,
@@ -24,6 +40,7 @@ import type {
   SubscriptionStatus,
   TenantStatus,
   TenantSummary,
+  TenantTree,
 } from '../types/api'
 
 const EMPTY_FORM: CreateTenantPayload = {
@@ -73,6 +90,32 @@ export function TenantsPage() {
   const [statusTarget, setStatusTarget] = useState<TenantSummary | null>(null)
   const [pauseTarget, setPauseTarget] = useState<TenantSummary | null>(null)
   const [pauseReason, setPauseReason] = useState('')
+
+  const [treeTarget, setTreeTarget] = useState<TenantSummary | null>(null)
+  const [treeData, setTreeData] = useState<TenantTree | null>(null)
+  const [treeLoading, setTreeLoading] = useState(false)
+  const [expandedDist, setExpandedDist] = useState<Record<string, boolean>>({})
+
+  async function openTree(t: TenantSummary) {
+    setTreeTarget(t)
+    setTreeData(null)
+    setTreeLoading(true)
+    setExpandedDist({})
+    try {
+      const res = await getTenantTree(t.tenantId)
+      setTreeData(res)
+      const initialExpanded: Record<string, boolean> = {}
+      res.distributors.forEach((d, idx) => {
+        if (idx < 3) initialExpanded[d.distributorId] = true
+      })
+      setExpandedDist(initialExpanded)
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Failed to load tenant hierarchy tree', 'error')
+      setTreeTarget(null)
+    } finally {
+      setTreeLoading(false)
+    }
+  }
 
   async function load() {
     setLoading(true)
@@ -285,7 +328,8 @@ export function TenantsPage() {
                 <th>Tenant ID</th>
                 <th>Brand / Name</th>
                 <th>Domain</th>
-                <th>Users</th>
+                <th>Distributors</th>
+                <th>Retailers</th>
                 <th>Subscription</th>
                 <th>Status</th>
                 <th>Actions</th>
@@ -294,11 +338,11 @@ export function TenantsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>Loading tenants…</td>
+                  <td colSpan={9} style={{ color: 'var(--text-secondary)' }}>Loading tenants…</td>
                 </tr>
               ) : paginated.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ color: 'var(--text-secondary)' }}>No tenants found.</td>
+                  <td colSpan={9} style={{ color: 'var(--text-secondary)' }}>No tenants found.</td>
                 </tr>
               ) : (
                 paginated.map((t, idx) => (
@@ -325,7 +369,8 @@ export function TenantsPage() {
                       </div>
                     </td>
                     <td style={{ color: 'var(--text-secondary)' }}>{t.domain || '—'}</td>
-                    <td><strong>{t.userCount}</strong></td>
+                    <td><strong>{t.distributorCount ?? 0}</strong></td>
+                    <td><strong>{t.retailerCount ?? 0}</strong></td>
                     <td>
                       <span className="badge badge-info">{t.subscriptionPlan || 'NONE'}</span>
                     </td>
@@ -346,6 +391,11 @@ export function TenantsPage() {
                     <td>
                       <ActionMenu
                         items={[
+                          {
+                            label: 'Network Tree',
+                            icon: <Network size={14} />,
+                            onClick: () => void openTree(t),
+                          },
                           ...(t.tenantId !== 'nextgen-super-admin'
                             ? t.transactionsEnabled === false
                               ? [
@@ -422,7 +472,7 @@ export function TenantsPage() {
                           {t.domain || 'No domain'}
                         </div>
                         <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
-                          {t.subscriptionPlan || 'NONE'} · {t.userCount} Users
+                          {t.subscriptionPlan || 'NONE'} · {t.distributorCount ?? 0} Dist · {t.retailerCount ?? 0} Ret
                         </div>
                       </div>
                     </div>
@@ -433,6 +483,11 @@ export function TenantsPage() {
                       ) : null}
                       <ActionMenu
                         items={[
+                          {
+                            label: 'Network Tree',
+                            icon: <Network size={14} />,
+                            onClick: () => void openTree(t),
+                          },
                           ...(t.tenantId !== 'nextgen-super-admin'
                             ? t.transactionsEnabled === false
                               ? [
@@ -805,6 +860,177 @@ export function TenantsPage() {
               </button>
             </div>
           </form>
+        </Modal>
+      ) : null}
+
+      {treeTarget ? (
+        <Modal
+          title={`${treeTarget.brandName} · Network Hierarchy Tree`}
+          onClose={() => setTreeTarget(null)}
+          maxWidth={720}
+        >
+          {treeLoading ? (
+            <SkeletonList count={4} />
+          ) : !treeData ? null : (
+            <div style={{ display: 'grid', gap: '0.9rem' }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                  gap: '0.6rem',
+                }}
+              >
+                <div className="panel" style={{ padding: '0.7rem 0.9rem' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Tenant Admins</div>
+                  <strong style={{ fontSize: '1.15rem' }}>{treeData.totalAdmins}</strong>
+                </div>
+                <div className="panel" style={{ padding: '0.7rem 0.9rem' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Distributors</div>
+                  <strong style={{ fontSize: '1.15rem' }}>{treeData.totalDistributors}</strong>
+                </div>
+                <div className="panel" style={{ padding: '0.7rem 0.9rem' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Retailers</div>
+                  <strong style={{ fontSize: '1.15rem' }}>{treeData.totalRetailers}</strong>
+                </div>
+              </div>
+
+              <div className="panel" style={{ padding: '0.85rem 1rem' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.86rem', marginBottom: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <ShieldCheck size={15} color="var(--primary)" />
+                  Tenant Admin(s)
+                </div>
+                {treeData.admins.length === 0 ? (
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>No Tenant Admin account created yet.</div>
+                ) : (
+                  <div style={{ display: 'grid', gap: '0.35rem' }}>
+                    {treeData.admins.map((a) => (
+                      <div key={a.userId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', alignItems: 'center' }}>
+                        <div>
+                          <strong>{a.fullName}</strong> <span style={{ color: 'var(--text-secondary)' }}>@{a.username}</span>
+                          {a.mobile ? <span style={{ color: 'var(--text-secondary)' }}> · {a.mobile}</span> : null}
+                        </div>
+                        <StatusBadge status={a.status} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gap: '0.55rem' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.86rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <Users size={15} color="var(--primary)" />
+                  Distributors &amp; Retailer Tree ({treeData.distributors.length})
+                </div>
+                {treeData.distributors.length === 0 ? (
+                  <div className="panel" style={{ padding: '0.85rem 1rem', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    No distributors onboarded under this tenant yet.
+                  </div>
+                ) : (
+                  treeData.distributors.map((d) => {
+                    const isOpen = Boolean(expandedDist[d.distributorId])
+                    return (
+                      <div key={d.distributorId} className="panel" style={{ padding: '0.75rem 0.95rem' }}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedDist((prev) => ({
+                              ...prev,
+                              [d.distributorId]: !prev[d.distributorId],
+                            }))
+                          }
+                          style={{
+                            width: '100%',
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            {isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                            <div>
+                              <strong style={{ fontSize: '0.86rem', color: 'var(--text-primary)' }}>{d.fullName}</strong>
+                              <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginLeft: 6 }}>
+                                @{d.username} {d.mobile ? `· ${d.mobile}` : ''}
+                              </span>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <span className="badge badge-info">{d.retailerCount} Retailers</span>
+                            <StatusBadge status={d.status} />
+                          </div>
+                        </button>
+
+                        {isOpen ? (
+                          <div
+                            style={{
+                              marginTop: '0.6rem',
+                              marginLeft: '1.1rem',
+                              paddingLeft: '0.85rem',
+                              borderLeft: '2px solid var(--border-subtle, #e5e7eb)',
+                              display: 'grid',
+                              gap: '0.4rem',
+                            }}
+                          >
+                            {d.retailers.length === 0 ? (
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                                No retailers under this distributor yet.
+                              </div>
+                            ) : (
+                              d.retailers.map((r) => (
+                                <div
+                                  key={r.retailerId}
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    fontSize: '0.8rem',
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                    <Store size={13} color="var(--text-secondary)" />
+                                    <span>
+                                      <strong>{r.shopName}</strong>
+                                      {r.city ? <span style={{ color: 'var(--text-secondary)' }}> · {r.city}</span> : null}
+                                      {r.contactMobile ? <span style={{ color: 'var(--text-secondary)' }}> · {r.contactMobile}</span> : null}
+                                    </span>
+                                  </div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                    {r.kycVerified ? <span className="badge badge-ok">KYC</span> : null}
+                                    <StatusBadge status={r.status} />
+                                  </div>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        ) : null}
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+
+              {treeData.directRetailers.length > 0 ? (
+                <div className="panel" style={{ padding: '0.85rem 1rem' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem', marginBottom: '0.45rem' }}>
+                    Direct Retailers ({treeData.directRetailers.length})
+                  </div>
+                  <div style={{ display: 'grid', gap: '0.35rem' }}>
+                    {treeData.directRetailers.map((r) => (
+                      <div key={r.retailerId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                        <span><strong>{r.shopName}</strong> {r.contactMobile ? `· ${r.contactMobile}` : ''}</span>
+                        <StatusBadge status={r.status} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
         </Modal>
       ) : null}
     </div>
