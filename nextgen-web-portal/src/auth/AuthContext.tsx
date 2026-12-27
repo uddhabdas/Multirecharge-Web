@@ -24,7 +24,7 @@ interface AuthContextValue {
   user: AuthUser | null
   token: string | null
   isAuthenticated: boolean
-  login: (username: string, password: string, tenantId: string) => Promise<void>
+  login: (username: string, password: string, tenantId?: string) => Promise<AuthUser>
   logout: () => Promise<void>
   clearForcedResets: (field: 'password' | 'tpin' | 'both') => void
 }
@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   })
 
-  const login = useCallback(async (username: string, password: string, tenantId: string) => {
+  const login = useCallback(async (username: string, password: string, tenantId?: string) => {
     const resp = await portalApi.login(username, password, tenantId)
     if (resp.role === 'SUPER_ADMIN') {
       throw new Error('Super Admin should sign in via the Super Admin Console')
@@ -71,12 +71,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (resp.role === 'RETAILER' || resp.role === 'DISTRIBUTOR' || resp.role === 'ADMIN') {
       void initPushNotifications()
     }
+    return nextUser
   }, [])
 
   const logout = useCallback(async () => {
     await cleanupPushNotifications()
     await portalApi.logout()
     clearStoredAuth()
+    setActiveTenantId('')
     setToken(null)
     setUser(null)
   }, [])

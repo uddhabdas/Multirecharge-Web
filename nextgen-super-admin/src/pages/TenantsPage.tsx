@@ -840,7 +840,7 @@ export function TenantsPage() {
             </div>
             <div className="receipt-rows" style={{ borderTop: 'none', paddingTop: 0 }}>
               <div className="receipt-row">
-                <span>Partner / Tenant ID</span>
+                <span>Tenant ID</span>
                 <strong><code>{onboardedKit.tenantId}</code></strong>
               </div>
               <div className="receipt-row">
@@ -848,7 +848,7 @@ export function TenantsPage() {
                 <strong style={{ fontSize: '0.78rem' }}>
                   {onboardedKit.domain
                     ? `https://${onboardedKit.domain}`
-                    : `https://nexpay-ten.vercel.app/login?tenant=${onboardedKit.tenantId}`}
+                    : 'https://nexpay-ten.vercel.app/login'}
                 </strong>
               </div>
               <div className="receipt-row">
@@ -871,11 +871,10 @@ export function TenantsPage() {
                 onClick={() => {
                   const loginUrl = onboardedKit.domain
                     ? `https://${onboardedKit.domain}`
-                    : `https://nexpay-ten.vercel.app/login?tenant=${onboardedKit.tenantId}`
+                    : 'https://nexpay-ten.vercel.app/login'
                   const text =
                     `Welcome to ${onboardedKit.brandName} (NexPay Platform)\n` +
                     `Portal URL: ${loginUrl}\n` +
-                    `Partner Code: ${onboardedKit.tenantId}\n` +
                     `Admin Username: ${onboardedKit.adminUsername}\n` +
                     `Password: ${onboardedKit.adminPassword}\n` +
                     `Enabled Services: ${onboardedKit.services.join(', ')}`

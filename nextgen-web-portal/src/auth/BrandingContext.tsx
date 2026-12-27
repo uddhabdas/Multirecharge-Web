@@ -54,7 +54,12 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    void loadBranding(getActiveTenantId())
+    const tid = getActiveTenantId()
+    if (tid) {
+      void loadBranding(tid)
+    } else {
+      applyTheme(DEFAULT_BRANDING)
+    }
   }, [loadBranding])
 
   return (

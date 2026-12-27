@@ -50,14 +50,15 @@ export function fetchBranding(tenantOrDomain?: string) {
   return apiRequest<TenantBranding>(path, {}, tenantOrDomain)
 }
 
-export function login(username: string, password: string, tenantId: string) {
+export function login(username: string, password: string, tenantId?: string) {
+  const tid = tenantId?.trim() || undefined
   return apiRequest<LoginResponse>(
     '/v1/auth/login',
     {
       method: 'POST',
-      body: JSON.stringify({ username, password, tenantId }),
+      body: JSON.stringify({ username, password, ...(tid ? { tenantId: tid } : {}) }),
     },
-    tenantId,
+    tid,
   )
 }
 

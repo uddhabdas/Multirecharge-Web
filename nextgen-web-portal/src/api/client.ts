@@ -8,6 +8,17 @@ const TOKEN_KEY = 'ng_portal_token'
 const USER_KEY = 'ng_portal_user'
 const TENANT_KEY = 'ng_portal_tenant'
 
+function isGenericHost(host: string): boolean {
+  if (!host) return true
+  const h = host.toLowerCase()
+  return (
+    h === 'localhost' ||
+    h === '127.0.0.1' ||
+    h.endsWith('.vercel.app') ||
+    /^\d+\.\d+\.\d+\.\d+$/.test(h)
+  )
+}
+
 export function getActiveTenantId(): string {
   const params = new URLSearchParams(window.location.search)
   const fromQuery = params.get('tenant')
@@ -19,7 +30,7 @@ export function getActiveTenantId(): string {
   if (stored && stored.trim()) return stored.trim()
   if (DEFAULT_TENANT) return DEFAULT_TENANT
   const host = typeof window !== 'undefined' ? window.location.hostname : ''
-  return host && host !== 'localhost' && host !== '127.0.0.1' ? host : ''
+  return !isGenericHost(host) ? host : ''
 }
 
 export function setActiveTenantId(tenantId: string) {
@@ -70,7 +81,10 @@ export async function apiRequest<T>(
   if (!headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  headers.set('X-Tenant-Id', tenantOverride || getActiveTenantId())
+  const activeTenant = tenantOverride || getActiveTenantId()
+  if (activeTenant) {
+    headers.set('X-Tenant-Id', activeTenant)
+  }
 
   const token = getStoredToken()
   if (token) {

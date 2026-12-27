@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
-import { ArrowRight, BadgeCheck, Building2, Eye, EyeOff, Lock, ShieldCheck, User, Zap } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Eye, EyeOff, Lock, ShieldCheck, User, Zap } from 'lucide-react'
 import { getActiveTenantId, ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useBranding } from '../auth/BrandingContext'
@@ -16,11 +16,11 @@ function friendlyLoginError(err: unknown): string {
   if (msg.includes('suspend') || msg.includes('inactive') || msg.includes('disabled')) {
     return 'This account is not active right now. Please contact your distributor or admin.'
   }
-  if (msg.includes('tenant') || msg.includes('partner')) {
-    return 'That partner code doesn’t look right. Please check it and try again.'
+  if (msg.includes('multiple accounts')) {
+    return raw
   }
   if (msg.includes('credential') || msg.includes('password') || msg.includes('unauthor')) {
-    return 'User ID or password is incorrect.'
+    return 'Mobile number / User ID or password is incorrect.'
   }
   if (msg.includes('network') || msg.includes('fetch')) {
     return 'No internet connection. Check your network and try again.'
@@ -31,8 +31,6 @@ function friendlyLoginError(err: unknown): string {
 export function LoginPage() {
   const { isAuthenticated, login } = useAuth()
   const { branding, loadBranding } = useBranding()
-  const [tenantId, setTenantId] = useState(getActiveTenantId())
-  const [showTenantInput, setShowTenantInput] = useState(!getActiveTenantId())
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -47,15 +45,11 @@ export function LoginPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
-    if (!tenantId.trim()) {
-      setShowTenantInput(true)
-      setError('Enter your partner code to continue.')
-      return
-    }
     setLoading(true)
     try {
-      await loadBranding(tenantId.trim())
-      await login(username.trim(), password, tenantId.trim())
+      const hintTenant = getActiveTenantId()
+      const signedIn = await login(username.trim(), password, hintTenant || undefined)
+      await loadBranding(signedIn.tenantId)
     } catch (err) {
       setError(friendlyLoginError(err))
     } finally {
@@ -67,15 +61,6 @@ export function LoginPage() {
 
   return (
     <div className="login-shell">
-      <button
-        type="button"
-        className="partner-pill"
-        onClick={() => setShowTenantInput((v) => !v)}
-        title="Change partner code"
-      >
-        {branding.brandName}
-      </button>
-
       <div className="login-brand">
         <div style={{ display: 'inline-flex', borderRadius: 18, boxShadow: '0 14px 28px rgba(20, 21, 25, 0.18)' }}>
           {branding.logoUrl ? (
@@ -107,29 +92,8 @@ export function LoginPage() {
           </div>
         ) : null}
 
-        {showTenantInput ? (
-          <div className="form-field" style={{ marginBottom: '0.9rem' }}>
-            <label htmlFor="tenantId">Partner code</label>
-            <div className="input-icon-wrap">
-              <Building2 size={16} />
-              <input
-                id="tenantId"
-                className="input"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="Shared by your distributor"
-                value={tenantId}
-                onChange={(e) => setTenantId(e.target.value)}
-                onBlur={() => tenantId.trim() && void loadBranding(tenantId.trim())}
-                required
-              />
-            </div>
-          </div>
-        ) : null}
-
         <div className="form-field" style={{ marginBottom: '0.95rem' }}>
-          <label htmlFor="username">User ID / Mobile number</label>
+          <label htmlFor="username">Mobile number or User ID</label>
           <div className="input-icon-wrap">
             <User size={16} />
             <input
@@ -139,7 +103,7 @@ export function LoginPage() {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              placeholder="Enter user ID or mobile"
+              placeholder="Enter registered mobile or user ID"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
@@ -193,14 +157,6 @@ export function LoginPage() {
           {loading ? 'Signing in…' : 'Continue'}
           {!loading ? <ArrowRight size={18} /> : null}
         </button>
-
-        {!showTenantInput && tenantId ? (
-          <div style={{ textAlign: 'center', marginTop: '0.9rem' }}>
-            <button type="button" className="btn-link" onClick={() => setShowTenantInput(true)}>
-              Not your business? Change partner code
-            </button>
-          </div>
-        ) : null}
       </form>
 
       <div className="login-trust">
