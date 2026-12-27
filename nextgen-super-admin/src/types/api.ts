@@ -91,6 +91,8 @@ export interface TenantSummary {
   adminCount?: number
   distributorCount?: number
   retailerCount?: number
+  initialAdminUsername?: string
+  initialAdminPassword?: string
   createdAt: string
 }
 
@@ -153,9 +155,12 @@ export interface CreateTenantPayload {
   contactPhone?: string
   subscriptionPlan?: SubscriptionPlan
   monthlyFee?: number
+  enabledServices?: string[]
   adminUsername?: string
   adminPassword?: string
   adminFullName?: string
+  adminEmail?: string
+  adminMobile?: string
 }
 
 export interface UserSummary {

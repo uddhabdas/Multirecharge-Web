@@ -1,8 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   Building2,
+  Check,
   ChevronDown,
   ChevronRight,
+  Copy,
+  KeyRound,
   Network,
   Palette,
   Plus,
@@ -43,6 +46,13 @@ import type {
   TenantTree,
 } from '../types/api'
 
+const SERVICE_OPTIONS = [
+  { code: 'RECHARGE', label: 'Mobile & DTH Recharge' },
+  { code: 'BBPS', label: 'BBPS Bill Payments' },
+  { code: 'DMT', label: 'Domestic Money Transfer' },
+  { code: 'AEPS', label: 'AEPS Banking' },
+]
+
 const EMPTY_FORM: CreateTenantPayload = {
   businessName: '',
   brandName: '',
@@ -53,9 +63,21 @@ const EMPTY_FORM: CreateTenantPayload = {
   contactPhone: '',
   subscriptionPlan: 'PROFESSIONAL',
   monthlyFee: 1999,
+  enabledServices: ['RECHARGE', 'BBPS'],
   adminUsername: '',
   adminPassword: '',
   adminFullName: '',
+  adminEmail: '',
+  adminMobile: '',
+}
+
+function generateStrongPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+  let out = 'Np@'
+  for (let i = 0; i < 9; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)]
+  }
+  return out
 }
 
 function previewSlug(brandName: string): string {
@@ -103,6 +125,15 @@ export function TenantsPage() {
   const [treeData, setTreeData] = useState<TenantTree | null>(null)
   const [treeLoading, setTreeLoading] = useState(false)
   const [expandedDist, setExpandedDist] = useState<Record<string, boolean>>({})
+  const [onboardedKit, setOnboardedKit] = useState<{
+    brandName: string
+    tenantId: string
+    adminUsername: string
+    adminPassword: string
+    domain?: string
+    services: string[]
+  } | null>(null)
+  const [kitCopied, setKitCopied] = useState(false)
 
   async function openTree(t: TenantSummary) {
     setTreeTarget(t)
@@ -147,16 +178,32 @@ export function TenantsPage() {
     setSaving(true)
     setError(null)
     try {
+      const selectedServices =
+        form.enabledServices && form.enabledServices.length > 0
+          ? form.enabledServices
+          : ['RECHARGE', 'BBPS']
       const created = await createTenant({
         ...form,
         tenantId: undefined,
         domain: form.domain?.trim() || undefined,
+        enabledServices: selectedServices,
         adminUsername: form.adminUsername?.trim() || undefined,
         adminPassword: form.adminPassword || undefined,
         adminFullName: form.adminFullName?.trim() || undefined,
+        adminEmail: form.adminEmail?.trim() || form.contactEmail?.trim() || undefined,
+        adminMobile: form.adminMobile?.trim() || form.contactPhone?.trim() || undefined,
       })
-      showToast(`Tenant "${created.brandName}" created (ID: ${created.tenantId})`, 'success')
+      showToast(`Tenant "${created.brandName}" & Tenant Admin onboarded`, 'success')
       setShowCreate(false)
+      setKitCopied(false)
+      setOnboardedKit({
+        brandName: created.brandName,
+        tenantId: created.tenantId,
+        adminUsername: created.initialAdminUsername || form.adminUsername?.trim() || 'admin',
+        adminPassword: created.initialAdminPassword || form.adminPassword || '',
+        domain: created.domain,
+        services: selectedServices,
+      })
       setForm(EMPTY_FORM)
       await load()
     } catch (e) {
@@ -556,127 +603,215 @@ export function TenantsPage() {
       </div>
 
       {showCreate ? (
-        <Modal title="Create White-Label Tenant" onClose={() => setShowCreate(false)}>
+        <Modal title="Onboard White-Label Tenant" onClose={() => setShowCreate(false)} maxWidth={680}>
           <form onSubmit={handleCreate}>
-            <div className="form-grid">
-              <div className="form-field">
-                <label>Brand Name</label>
-                <input
-                  className="input"
-                  required
-                  placeholder="AcmePay"
-                  value={form.brandName}
-                  onChange={(e) => setForm({ ...form, brandName: e.target.value })}
-                />
+            <div style={{ display: 'grid', gap: '1rem' }}>
+              <div>
+                <div style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--primary)', marginBottom: '0.5rem' }}>
+                  1. Business &amp; Brand Details
+                </div>
+                <div className="form-grid">
+                  <div className="form-field">
+                    <label>Brand Name *</label>
+                    <input
+                      className="input"
+                      required
+                      placeholder="e.g. AcmePay"
+                      value={form.brandName}
+                      onChange={(e) => {
+                        const brand = e.target.value
+                        const slug = previewSlug(brand)
+                        setForm((prev) => ({
+                          ...prev,
+                          brandName: brand,
+                          adminUsername:
+                            !prev.adminUsername || prev.adminUsername === `${previewSlug(prev.brandName).replace(/-/g, '')}_admin`
+                              ? slug !== 'auto-generated'
+                                ? `${slug.replace(/-/g, '')}_admin`
+                                : ''
+                              : prev.adminUsername,
+                        }))
+                      }}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Tenant ID / Slug (Auto-generated)</label>
+                    <input
+                      className="input"
+                      readOnly
+                      disabled
+                      value={previewSlug(form.brandName)}
+                      title="Unique Tenant ID is automatically generated from the Brand Name on save"
+                    />
+                  </div>
+                  <div className="form-field full">
+                    <label>Legal / Business Name *</label>
+                    <input
+                      className="input"
+                      required
+                      placeholder="Acme Fintech Pvt Ltd"
+                      value={form.businessName}
+                      onChange={(e) => setForm({ ...form, businessName: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Custom Domain (Optional)</label>
+                    <input
+                      className="input"
+                      placeholder="portal.acmepay.in"
+                      value={form.domain}
+                      onChange={(e) => setForm({ ...form, domain: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Primary Brand Colour</label>
+                    <input
+                      className="input"
+                      type="color"
+                      style={{ height: 39, padding: '0.2rem 0.35rem' }}
+                      value={form.primaryColor}
+                      onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Business Email *</label>
+                    <input
+                      className="input"
+                      type="email"
+                      required
+                      placeholder="ops@acmepay.in"
+                      value={form.contactEmail}
+                      onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Business Mobile *</label>
+                    <input
+                      className="input"
+                      type="tel"
+                      inputMode="numeric"
+                      required
+                      maxLength={10}
+                      pattern="[0-9]{10}"
+                      placeholder="10-digit mobile"
+                      value={form.contactPhone}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          contactPhone: e.target.value.replace(/\D/g, '').slice(0, 10),
+                        })
+                      }
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="form-field">
-                <label>Tenant ID / Slug (Auto-generated)</label>
-                <input
-                  className="input"
-                  readOnly
-                  disabled
-                  value={previewSlug(form.brandName)}
-                  title="Unique Tenant ID is automatically generated from the Brand Name on save"
-                />
+
+              <div style={{ borderTop: '1px solid var(--border-subtle, #e5e7eb)', paddingTop: '0.85rem' }}>
+                <div style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--primary)', marginBottom: '0.5rem' }}>
+                  2. Plan &amp; Licensed Services
+                </div>
+                <div className="form-grid">
+                  <div className="form-field">
+                    <label>Subscription Plan</label>
+                    <select
+                      className="select"
+                      value={form.subscriptionPlan}
+                      onChange={(e) =>
+                        setForm({ ...form, subscriptionPlan: e.target.value as SubscriptionPlan })
+                      }
+                    >
+                      <option value="STARTER">STARTER</option>
+                      <option value="PROFESSIONAL">PROFESSIONAL</option>
+                      <option value="ENTERPRISE">ENTERPRISE</option>
+                      <option value="CUSTOM">CUSTOM</option>
+                    </select>
+                  </div>
+                  <div className="form-field">
+                    <label>Monthly Fee (₹)</label>
+                    <input
+                      className="input"
+                      type="number"
+                      min={0}
+                      value={form.monthlyFee}
+                      onChange={(e) => setForm({ ...form, monthlyFee: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div className="form-field full">
+                    <label>Services Requested by Tenant Admin</label>
+                    <div className="chip-row" style={{ marginTop: '0.25rem' }}>
+                      {SERVICE_OPTIONS.map((svc) => {
+                        const active = (form.enabledServices || []).includes(svc.code)
+                        return (
+                          <button
+                            key={svc.code}
+                            type="button"
+                            className={`chip ${active ? 'active' : ''}`}
+                            onClick={() => {
+                              const current = form.enabledServices || []
+                              const next = active
+                                ? current.filter((c) => c !== svc.code)
+                                : [...current, svc.code]
+                              setForm({ ...form, enabledServices: next })
+                            }}
+                          >
+                            {active ? '✓ ' : '+ '}
+                            {svc.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="form-field full">
-                <label>Legal / Business Name</label>
-                <input
-                  className="input"
-                  required
-                  placeholder="Acme Fintech Pvt Ltd"
-                  value={form.businessName}
-                  onChange={(e) => setForm({ ...form, businessName: e.target.value })}
-                />
-              </div>
-              <div className="form-field">
-                <label>Custom Domain</label>
-                <input
-                  className="input"
-                  placeholder="portal.acmepay.in"
-                  value={form.domain}
-                  onChange={(e) => setForm({ ...form, domain: e.target.value })}
-                />
-              </div>
-              <div className="form-field">
-                <label>Primary Brand Colour</label>
-                <input
-                  className="input"
-                  type="color"
-                  style={{ height: 39, padding: '0.2rem 0.35rem' }}
-                  value={form.primaryColor}
-                  onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
-                />
-              </div>
-              <div className="form-field">
-                <label>Contact Email</label>
-                <input
-                  className="input"
-                  type="email"
-                  value={form.contactEmail}
-                  onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
-                />
-              </div>
-              <div className="form-field">
-                <label>Phone</label>
-                <input
-                  className="input"
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  pattern="[0-9]{10}"
-                  placeholder="10-digit mobile"
-                  value={form.contactPhone}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      contactPhone: e.target.value.replace(/\D/g, '').slice(0, 10),
-                    })
-                  }
-                />
-              </div>
-              <div className="form-field">
-                <label>Subscription Plan</label>
-                <select
-                  className="select"
-                  value={form.subscriptionPlan}
-                  onChange={(e) =>
-                    setForm({ ...form, subscriptionPlan: e.target.value as SubscriptionPlan })
-                  }
-                >
-                  <option value="STARTER">STARTER</option>
-                  <option value="PROFESSIONAL">PROFESSIONAL</option>
-                  <option value="ENTERPRISE">ENTERPRISE</option>
-                  <option value="CUSTOM">CUSTOM</option>
-                </select>
-              </div>
-              <div className="form-field">
-                <label>Monthly Fee (₹)</label>
-                <input
-                  className="input"
-                  type="number"
-                  min={0}
-                  value={form.monthlyFee}
-                  onChange={(e) => setForm({ ...form, monthlyFee: Number(e.target.value) })}
-                />
-              </div>
-              <div className="form-field">
-                <label>Initial Distributor Username (optional)</label>
-                <input
-                  className="input"
-                  value={form.adminUsername}
-                  onChange={(e) => setForm({ ...form, adminUsername: e.target.value })}
-                />
-              </div>
-              <div className="form-field">
-                <label>Initial Password (min 8 chars)</label>
-                <input
-                  className="input"
-                  type="password"
-                  minLength={8}
-                  value={form.adminPassword}
-                  onChange={(e) => setForm({ ...form, adminPassword: e.target.value })}
-                />
+
+              <div style={{ borderTop: '1px solid var(--border-subtle, #e5e7eb)', paddingTop: '0.85rem' }}>
+                <div style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--primary)', marginBottom: '0.5rem' }}>
+                  3. Tenant Admin Account (Created Automatically)
+                </div>
+                <div className="form-grid">
+                  <div className="form-field">
+                    <label>Admin Full Name *</label>
+                    <input
+                      className="input"
+                      required
+                      placeholder="e.g. Rajesh Verma"
+                      value={form.adminFullName}
+                      onChange={(e) => setForm({ ...form, adminFullName: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>Admin Username *</label>
+                    <input
+                      className="input"
+                      required
+                      minLength={3}
+                      placeholder="e.g. acmepay_admin"
+                      value={form.adminUsername}
+                      onChange={(e) => setForm({ ...form, adminUsername: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-field full">
+                    <label>Initial Login Password (min 8 chars) *</label>
+                    <div style={{ display: 'flex', gap: '0.45rem' }}>
+                      <input
+                        className="input"
+                        required
+                        minLength={8}
+                        placeholder="Set strong password or click Generate"
+                        value={form.adminPassword}
+                        onChange={(e) => setForm({ ...form, adminPassword: e.target.value })}
+                        style={{ flex: 1 }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setForm({ ...form, adminPassword: generateStrongPassword() })}
+                      >
+                        <KeyRound size={14} /> Generate
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
             <div className="modal-actions">
@@ -685,10 +820,77 @@ export function TenantsPage() {
               </button>
               <button type="submit" className="btn btn-primary" disabled={saving}>
                 <Building2 size={15} />
-                {saving ? 'Creating…' : 'Create Tenant'}
+                {saving ? 'Onboarding…' : 'Onboard Tenant & Admin'}
               </button>
             </div>
           </form>
+        </Modal>
+      ) : null}
+
+      {onboardedKit ? (
+        <Modal
+          title={`${onboardedKit.brandName} · Onboarding Complete`}
+          onClose={() => setOnboardedKit(null)}
+          maxWidth={520}
+        >
+          <div style={{ display: 'grid', gap: '0.85rem' }}>
+            <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              Share these login details with the Tenant Admin so they can access their white-label portal,
+              configure upstream providers, set commission slabs, and onboard Distributors.
+            </div>
+            <div className="receipt-rows" style={{ borderTop: 'none', paddingTop: 0 }}>
+              <div className="receipt-row">
+                <span>Partner / Tenant ID</span>
+                <strong><code>{onboardedKit.tenantId}</code></strong>
+              </div>
+              <div className="receipt-row">
+                <span>Portal Login URL</span>
+                <strong style={{ fontSize: '0.78rem' }}>
+                  {onboardedKit.domain
+                    ? `https://${onboardedKit.domain}`
+                    : `https://nexpay-ten.vercel.app/login?tenant=${onboardedKit.tenantId}`}
+                </strong>
+              </div>
+              <div className="receipt-row">
+                <span>Admin Username</span>
+                <strong>@{onboardedKit.adminUsername}</strong>
+              </div>
+              <div className="receipt-row">
+                <span>Initial Password</span>
+                <strong><code>{onboardedKit.adminPassword}</code></strong>
+              </div>
+              <div className="receipt-row">
+                <span>Licensed Modules</span>
+                <strong>{onboardedKit.services.join(', ')}</strong>
+              </div>
+            </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  const loginUrl = onboardedKit.domain
+                    ? `https://${onboardedKit.domain}`
+                    : `https://nexpay-ten.vercel.app/login?tenant=${onboardedKit.tenantId}`
+                  const text =
+                    `Welcome to ${onboardedKit.brandName} (NexPay Platform)\n` +
+                    `Portal URL: ${loginUrl}\n` +
+                    `Partner Code: ${onboardedKit.tenantId}\n` +
+                    `Admin Username: ${onboardedKit.adminUsername}\n` +
+                    `Password: ${onboardedKit.adminPassword}\n` +
+                    `Enabled Services: ${onboardedKit.services.join(', ')}`
+                  void navigator.clipboard?.writeText(text)
+                  setKitCopied(true)
+                }}
+              >
+                {kitCopied ? <Check size={14} /> : <Copy size={14} />}
+                {kitCopied ? 'Copied Login Kit' : 'Copy Onboarding Kit'}
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={() => setOnboardedKit(null)}>
+                Done
+              </button>
+            </div>
+          </div>
         </Modal>
       ) : null}
 
