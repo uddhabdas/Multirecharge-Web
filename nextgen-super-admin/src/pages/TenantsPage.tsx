@@ -44,7 +44,6 @@ import type {
 } from '../types/api'
 
 const EMPTY_FORM: CreateTenantPayload = {
-  tenantId: '',
   businessName: '',
   brandName: '',
   domain: '',
@@ -57,6 +56,15 @@ const EMPTY_FORM: CreateTenantPayload = {
   adminUsername: '',
   adminPassword: '',
   adminFullName: '',
+}
+
+function previewSlug(brandName: string): string {
+  const s = brandName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return s || 'auto-generated'
 }
 
 const PAGE_SIZE = 10
@@ -139,15 +147,15 @@ export function TenantsPage() {
     setSaving(true)
     setError(null)
     try {
-      await createTenant({
+      const created = await createTenant({
         ...form,
-        tenantId: form.tenantId.trim().toLowerCase(),
+        tenantId: undefined,
         domain: form.domain?.trim() || undefined,
         adminUsername: form.adminUsername?.trim() || undefined,
         adminPassword: form.adminPassword || undefined,
         adminFullName: form.adminFullName?.trim() || undefined,
       })
-      showToast(`Tenant "${form.brandName}" created`, 'success')
+      showToast(`Tenant "${created.brandName}" created (ID: ${created.tenantId})`, 'success')
       setShowCreate(false)
       setForm(EMPTY_FORM)
       await load()
@@ -552,16 +560,6 @@ export function TenantsPage() {
           <form onSubmit={handleCreate}>
             <div className="form-grid">
               <div className="form-field">
-                <label>Tenant ID (slug)</label>
-                <input
-                  className="input"
-                  required
-                  placeholder="e.g. acme-pay"
-                  value={form.tenantId}
-                  onChange={(e) => setForm({ ...form, tenantId: e.target.value })}
-                />
-              </div>
-              <div className="form-field">
                 <label>Brand Name</label>
                 <input
                   className="input"
@@ -569,6 +567,16 @@ export function TenantsPage() {
                   placeholder="AcmePay"
                   value={form.brandName}
                   onChange={(e) => setForm({ ...form, brandName: e.target.value })}
+                />
+              </div>
+              <div className="form-field">
+                <label>Tenant ID / Slug (Auto-generated)</label>
+                <input
+                  className="input"
+                  readOnly
+                  disabled
+                  value={previewSlug(form.brandName)}
+                  title="Unique Tenant ID is automatically generated from the Brand Name on save"
                 />
               </div>
               <div className="form-field full">

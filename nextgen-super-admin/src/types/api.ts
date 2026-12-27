@@ -143,7 +143,7 @@ export interface TenantTree {
 }
 
 export interface CreateTenantPayload {
-  tenantId: string
+  tenantId?: string
   businessName: string
   brandName: string
   domain?: string
