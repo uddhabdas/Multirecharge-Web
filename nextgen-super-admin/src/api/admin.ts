@@ -33,6 +33,7 @@ import type {
   TransactionItem,
   UserStatus,
   UserSummary,
+  UsernameAvailability,
 } from '../types/api'
 
 const API_BASE = resolveApiBaseUrl()
@@ -97,6 +98,17 @@ export function listUsers(params: {
   q.set('page', String(params.page ?? 0))
   q.set('size', String(params.size ?? 25))
   return apiRequest<PageResponse<UserSummary>>(`/v1/users?${q.toString()}`)
+}
+
+export function checkUsernameAvailability(params: {
+  prefix: string
+  tenantId?: string
+  fullName?: string
+}) {
+  const q = new URLSearchParams({ prefix: params.prefix })
+  if (params.tenantId) q.set('tenantId', params.tenantId)
+  if (params.fullName?.trim()) q.set('fullName', params.fullName.trim())
+  return apiRequest<UsernameAvailability>(`/v1/users/username-availability?${q.toString()}`)
 }
 
 export function createUser(payload: CreateUserPayload) {

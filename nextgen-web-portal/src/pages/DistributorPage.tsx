@@ -25,9 +25,12 @@ import {
   updateRetailerStatus,
 } from '../api/portal'
 import { ChainedSecurityVerify, inr, Modal, StatCard, StatusBadge } from '../components'
+import { UsernameIdField } from '../components/UsernameIdField'
+import { useAuth } from '../auth/AuthContext'
 import type { CommissionProfile, FundRequestItem, RetailerItem } from '../types/api'
 
 export function DistributorPage() {
+  const { user } = useAuth()
   const [retailers, setRetailers] = useState<RetailerItem[]>([])
   const [profiles, setProfiles] = useState<CommissionProfile[]>([])
   const [fundRequests, setFundRequests] = useState<FundRequestItem[]>([])
@@ -40,6 +43,7 @@ export function DistributorPage() {
   const [shopName, setShopName] = useState('')
   const [fullName, setFullName] = useState('')
   const [username, setUsername] = useState('')
+  const [usernameReady, setUsernameReady] = useState(false)
   const [password, setPassword] = useState('')
   const [mobile, setMobile] = useState('')
   const [city, setCity] = useState('')
@@ -479,16 +483,16 @@ export function DistributorPage() {
                   onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 />
               </div>
-              <div className="form-field">
-                <label>Login Username</label>
-                <input
-                  className="input"
-                  required
-                  minLength={3}
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                />
-              </div>
+              <UsernameIdField
+                label="Retailer User ID"
+                tenantId={user?.tenantId}
+                fullName={fullName || shopName}
+                value={username}
+                onChange={(full, ready) => {
+                  setUsername(full)
+                  setUsernameReady(ready)
+                }}
+              />
               <div className="form-field">
                 <label>Initial Password (min 8)</label>
                 <input
@@ -513,7 +517,7 @@ export function DistributorPage() {
               <button type="button" className="btn btn-ghost" onClick={() => setShowCreate(false)}>
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
+              <button type="submit" className="btn btn-primary" disabled={saving || !usernameReady}>
                 <UserPlus size={15} />
                 {saving ? 'Creating…' : 'Create Retailer'}
               </button>

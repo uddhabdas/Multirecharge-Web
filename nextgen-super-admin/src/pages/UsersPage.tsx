@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { KeyRound, Lock, Plus, Search, Unlock, UserPlus, Wallet } from 'lucide-react'
 import {
   adminTopupWallet,
+  checkUsernameAvailability,
   createUser,
   listTenants,
   listUsers,
@@ -9,6 +10,7 @@ import {
   sendSecurityOtp,
   updateUserStatus,
 } from '../api/admin'
+import { UsernameIdField } from '../components/UsernameIdField'
 import {
   ActionMenu,
   ChainedSecurityVerify,
@@ -53,6 +55,7 @@ export function UsersPage() {
 
   const [showCreate, setShowCreate] = useState(false)
   const [form, setForm] = useState<CreateUserPayload>(EMPTY_USER)
+  const [usernameReady, setUsernameReady] = useState(false)
   const [saving, setSaving] = useState(false)
 
   const [topupUser, setTopupUser] = useState<UserSummary | null>(null)
@@ -453,16 +456,21 @@ export function UsersPage() {
                   <option value="STAFF">STAFF</option>
                 </select>
               </div>
-              <div className="form-field">
-                <label>Username</label>
-                <input
-                  className="input"
-                  required
-                  minLength={3}
-                  value={form.username}
-                  onChange={(e) => setForm({ ...form, username: e.target.value })}
-                />
-              </div>
+              <UsernameIdField
+                label="User ID"
+                tenantId={form.tenantId}
+                tenantCode={
+                  tenants.find((t) => t.tenantId === form.tenantId)?.tenantCode ||
+                  (/^\d{4}$/.test(form.tenantId || '') ? form.tenantId : undefined)
+                }
+                fullName={form.fullName}
+                value={form.username}
+                onChange={(fullUsername, ready) => {
+                  setForm((prev) => ({ ...prev, username: fullUsername }))
+                  setUsernameReady(ready)
+                }}
+                checkAvailability={checkUsernameAvailability}
+              />
               <div className="form-field">
                 <label>Password (min 8)</label>
                 <input
@@ -512,7 +520,7 @@ export function UsersPage() {
               <button type="button" className="btn btn-ghost" onClick={() => setShowCreate(false)}>
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
+              <button type="submit" className="btn btn-primary" disabled={saving || !usernameReady}>
                 <UserPlus size={15} />
                 {saving ? 'Creating…' : 'Create User'}
               </button>

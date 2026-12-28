@@ -393,6 +393,17 @@ export type KycDocType =
 
 export type KycStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 
+export interface UsernameAvailability {
+  tenantId: string
+  tenantCode?: string | null
+  prefix: string
+  candidateUsername: string
+  valid: boolean
+  available: boolean
+  validationMessage?: string | null
+  suggestions: string[]
+}
+
 export interface KycDocumentItem {
   id: string
   tenantId: string

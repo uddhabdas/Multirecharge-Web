@@ -38,6 +38,7 @@ import type {
   TpinStatus,
   TransactionItem,
   UserSummary,
+  UsernameAvailability,
   WalletDto,
 } from '../types/api'
 
@@ -456,6 +457,17 @@ export function listTenantUsers(params: { role?: string; search?: string; page?:
   if (params.role) q.set('role', params.role)
   if (params.search) q.set('search', params.search)
   return apiRequest<PageResponse<UserSummary>>(`/v1/users?${q.toString()}`)
+}
+
+export function checkUsernameAvailability(params: {
+  prefix: string
+  tenantId?: string
+  fullName?: string
+}) {
+  const q = new URLSearchParams({ prefix: params.prefix })
+  if (params.tenantId) q.set('tenantId', params.tenantId)
+  if (params.fullName?.trim()) q.set('fullName', params.fullName.trim())
+  return apiRequest<UsernameAvailability>(`/v1/users/username-availability?${q.toString()}`)
 }
 
 export function createTenantUser(payload: {

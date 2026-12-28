@@ -68,6 +68,7 @@ export interface AdminDashboard {
 
 export interface TenantSummary {
   tenantId: string
+  tenantCode?: string
   businessName: string
   legalName?: string
   brandName: string
@@ -142,6 +143,17 @@ export interface TenantTree {
     status: string
     kycVerified?: boolean
   }>
+}
+
+export interface UsernameAvailability {
+  tenantId: string
+  tenantCode?: string | null
+  prefix: string
+  candidateUsername: string
+  valid: boolean
+  available: boolean
+  validationMessage?: string | null
+  suggestions: string[]
 }
 
 export interface CreateTenantPayload {

@@ -19,6 +19,8 @@ import {
   updateUserStatus,
 } from '../api/portal'
 import { ChainedSecurityVerify, inr, Modal, StatCard, StatusBadge } from '../components'
+import { UsernameIdField } from '../components/UsernameIdField'
+import { useAuth } from '../auth/AuthContext'
 import type {
   AdminPoolSummary,
   CommissionProfile,
@@ -29,6 +31,7 @@ import type {
 } from '../types/api'
 
 export function AdminNetworkPage() {
+  const { user } = useAuth()
   const [tab, setTab] = useState<'retailers' | 'distributors' | 'funds' | 'pools'>('retailers')
   const [retailers, setRetailers] = useState<RetailerItem[]>([])
   const [distributors, setDistributors] = useState<UserSummary[]>([])
@@ -45,6 +48,7 @@ export function AdminNetworkPage() {
   const [showCreateDist, setShowCreateDist] = useState(false)
   const [distFullName, setDistFullName] = useState('')
   const [distUsername, setDistUsername] = useState('')
+  const [distUsernameReady, setDistUsernameReady] = useState(false)
   const [distPassword, setDistPassword] = useState('')
   const [distMobile, setDistMobile] = useState('')
   const [distEmail, setDistEmail] = useState('')
@@ -678,10 +682,16 @@ export function AdminNetworkPage() {
                 <label>Distributor Full Name</label>
                 <input className="input" required value={distFullName} onChange={(e) => setDistFullName(e.target.value)} />
               </div>
-              <div className="form-field">
-                <label>Username</label>
-                <input className="input" required minLength={3} value={distUsername} onChange={(e) => setDistUsername(e.target.value)} />
-              </div>
+              <UsernameIdField
+                label="Distributor User ID"
+                tenantId={user?.tenantId}
+                fullName={distFullName}
+                value={distUsername}
+                onChange={(full, ready) => {
+                  setDistUsername(full)
+                  setDistUsernameReady(ready)
+                }}
+              />
               <div className="form-field">
                 <label>Initial Password (min 8)</label>
                 <input className="input" required type="password" minLength={8} value={distPassword} onChange={(e) => setDistPassword(e.target.value)} />
@@ -697,7 +707,7 @@ export function AdminNetworkPage() {
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setShowCreateDist(false)}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
+              <button type="submit" className="btn btn-primary" disabled={saving || !distUsernameReady}>
                 <ShieldCheck size={15} /> Create Distributor
               </button>
             </div>
