@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
-import { ArrowRight, BadgeCheck, Eye, EyeOff, Lock, ShieldCheck, User, Zap } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Lock, ShieldCheck, User, Zap } from 'lucide-react'
 import { getActiveTenantId, ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useBranding } from '../auth/BrandingContext'
 import { NextGenLogo } from '../components'
+import { NexTechFooter } from '../components/NexTechFooter'
 
 function friendlyLoginError(err: unknown): string {
   const raw = err instanceof ApiError || err instanceof Error ? err.message : ''
@@ -166,10 +167,9 @@ export function LoginPage() {
         <span>
           <Zap size={14} /> Instant recharges
         </span>
-        <span>
-          <BadgeCheck size={14} /> by NexTech
-        </span>
       </div>
+
+      <NexTechFooter />
     </div>
   )
 }

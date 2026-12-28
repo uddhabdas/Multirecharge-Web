@@ -4,6 +4,7 @@ import { Eye, EyeOff, Lock, User } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../api/client'
 import { Modal, NextGenLogo } from '../components'
+import { NexTechFooter } from '../components/NexTechFooter'
 
 export function LoginPage() {
   const { isAuthenticated, login } = useAuth()
@@ -247,6 +248,8 @@ export function LoginPage() {
           {loading ? 'Signing in…' : 'Sign In'}
         </button>
       </form>
+
+      <NexTechFooter />
 
       {showForgot ? (
         <Modal title="Reset Super Admin Password" onClose={() => setShowForgot(false)} maxWidth={400}>
